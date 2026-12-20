@@ -1108,9 +1108,9 @@
       const maxScroll = Math.max(0, m.h - textH + 4*S);
       d.scroll = RB.clamp(d.scroll||0, 0, maxScroll);
       ctx.save(); ctx.beginPath(); ctx.rect(tx, viewY, textWrapW, textH); ctx.clip();
-      RB.font.draw(ctx, d.text, tx, viewY - d.scroll, {size, color:'#000000', wrapW:textWrapW, align: img? 'left':'center'});
+      RB.font.draw(ctx, d.text, img ? tx : tx + textWrapW/2, viewY - d.scroll, {size, color:'#000000', wrapW:textWrapW, align: img ? 'left' : 'center'});
       ctx.restore();
-      if (maxScroll>0){
+      if (maxScroll > 12*S){
         RB.font.draw(ctx, '▲▼', tx+textWrapW-26*S, viewY+textH-14*S, {size:0.65*S, color:'#915555'});
       }
       // бейдж-клавиша img_0 (красная «5», кадр 2) снизу по центру — как в оригинале
