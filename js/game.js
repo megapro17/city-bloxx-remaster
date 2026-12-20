@@ -552,9 +552,10 @@
     openPause(){
       if (this.dialog || this.nameMode) return;
       this.pause = { sel:0, items:this.pauseItems() };
+      RB.audio.pauseMusic();
       RB.audio.sfx('click');
     }
-    closePause(){ this.pause = null; }
+    closePause(){ this.pause = null; RB.audio.resumeMusic(); }
     openLangMenu(fromPause, pauseSel){
       if (this.dialog || this.nameMode) return;
       const list = RB.locales();
@@ -1155,17 +1156,30 @@
       if (this.screen!=='city' && this.screen!=='tower') return;
       if (this.dialog || this.pause) return;
       const W=V.w,H=V.h,S=RB.uiScale(V);
-      const bw=32*S, bh=26*S;
+      const bw=32*S, bh=24*S;
       if (this.screen==='city'){
-        // «язычок» под классическим баром в его же стиле (бежевый, тёмные полоски)
-        const KC=(H/S)/320, topH=58*KC*S;
-        var bx = W-bw-10*S, by = topH-2*S;
-        ctx.fillStyle='#AD9C83'; ctx.fillRect(bx,by,bw,bh+4*S);
-        ctx.strokeStyle='#140C0C'; ctx.lineWidth=1.5*S;
-        ctx.strokeRect(bx+0.5,by+0.5,bw-1,bh+3*S-1);
+        // кнопка паузы вписана в классический бар: на широких экранах — в зазор между
+        // одометром и боксами сравнения; на узких — в правый угол белой нижней строки
+        const K=(H/S)/320, KS=K*S, E0=W/KS;
+        const gapStart=190*KS, gapEnd=(E0-64)*KS;
+        let inBar = (gapEnd-gapStart) > bw+12*S;
+        var bx, by;
+        if (inBar){
+          bx = gapEnd - bw - 2*S; by = (58*K*S - bh)/2;
+          ctx.fillStyle='#AD9C83'; ctx.fillRect(bx,by,bw,bh);
+          ctx.strokeStyle='#140C0C'; ctx.lineWidth=Math.max(1,1.5*S);
+          ctx.strokeRect(bx+0.5,by+0.5,bw-1,bh-1);
+        } else {
+          const stripH = 56*KS, y0 = H - stripH;
+          bx = W-bw-8*S; by = y0 + (stripH-bh)/2;
+          ctx.fillStyle='#EBE1E1'; ctx.fillRect(bx,by,bw,bh);
+          ctx.strokeStyle='#140C0C'; ctx.lineWidth=Math.max(1,1.5*S);
+          ctx.strokeRect(bx+0.5,by+0.5,bw-1,bh-1);
+        }
         ctx.fillStyle='#513030';
-        for (let i=0;i<3;i++) ctx.fillRect(bx+7*S, by+6*S+i*6*S, bw-14*S, 2.5*S);
-        this.addHotspot(bx,by,bw,bh+4*S, ()=>{ this.openPause(); });
+        ctx.fillRect(bx+bw*0.30, by+bh*0.25, bw*0.13, bh*0.5);
+        ctx.fillRect(bx+bw*0.57, by+bh*0.25, bw*0.13, bh*0.5);
+        this.addHotspot(bx,by,bw,bh, ()=>{ this.openPause(); });
         return;
       }
       var bx = 6*S, by = 6*S;

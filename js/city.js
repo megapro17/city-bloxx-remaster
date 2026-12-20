@@ -687,6 +687,7 @@
     }
 
     // классическая нижняя строка-сообщение (порт k.java:794-816): белая панель + тикер
+    const K2C = (H/S)/320;
     let msg = '';
     if (T.mode==='overview') msg = selectText(T);
     else if (T.mode==='place'){
@@ -715,7 +716,9 @@
         ctx.drawImage(edge, (W-12)*KS, y0, 12*KS, edge.height*KS); ctx.restore();
       }
       // текст-тикер: страницы по aC строк, смена каждые 2с
-      const wrapW = W - 20*KS;
+      // на узких экранах кнопка паузы живёт в правом углу строки — резервируем место
+      const E0w = W/(K2C*S);
+      const wrapW = (E0w - 254 < 26) ? W - 20*KS - 44*S : W - 20*KS;
       const lines = RB.font.wrapText(msg || '', 0.88*S, wrapW);
       const lineH = RB.font.measure(msg || '', 0.88*S, wrapW).lineH;
       const aC = Math.max(1, Math.floor(48*KS / lineH));

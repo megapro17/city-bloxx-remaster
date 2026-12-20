@@ -150,7 +150,46 @@
       const src = ctx.createBufferSource(); src.buffer = buf; src.loop = !!tr.loop;
       src.connect(this.musicGain);
       tr.src = src; tr.started = true; tr.synth = false;
+      tr.startT = ctx.currentTime;
       src.start();
+    }
+    // пауза/возобновление музыки (позиция трека сохраняется)
+    pauseMusic(){
+      const tr = this.track;
+      if (!tr || tr.paused) return;
+      if (tr.started && tr.src && this.buffers[tr.id]){
+        const dur = this.buffers[tr.id].duration;
+        tr.paused = true;
+        tr.pausedAt = ((this.ctx.currentTime - (tr.startT||0)) % Math.max(0.01, dur) + dur) % Math.max(0.01, dur);
+        try { tr.src.stop(); } catch(e){}
+        try { tr.src.disconnect(); } catch(e){}
+        tr.src = null;
+      } else {
+        this.pausedTrack = { id: tr.id, loop: tr.loop };
+        this.stopMusic();
+      }
+    }
+    resumeMusic(){
+      if (this.track && this.track.paused){
+        const tr = this.track;
+        if (tr.started && this.buffers[tr.id]){
+          tr.paused = false; tr.started = false;
+          this.startTrackBufferAt(tr, tr.pausedAt || 0);
+        } else { tr.paused = false; this.startTrackIfReady(); }
+        return;
+      }
+      if (this.pausedTrack){
+        const p = this.pausedTrack; this.pausedTrack = null;
+        this.playMusic(p.id, p.loop);
+      }
+    }
+    startTrackBufferAt(tr, off){
+      const ctx = this.ctx, buf = this.buffers[tr.id];
+      const src = ctx.createBufferSource(); src.buffer = buf; src.loop = !!tr.loop;
+      src.connect(this.musicGain);
+      tr.src = src; tr.started = true; tr.synth = false;
+      tr.startT = ctx.currentTime - (off||0);
+      src.start(0, (off||0) % buf.duration);
     }
     duck(ms, level){
       if (!this.ctx || !this.musicGain) return;
