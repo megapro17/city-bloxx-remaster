@@ -455,10 +455,10 @@
         if (valid){
           // плавная пульсация заливки (400мс, как интерполяция k.ax в k.java:887-897) + свечение
           const ph = (Math.sin(performance.now()/400*Math.PI*2)+1)/2;
-          c1 = RB.lerpHex(hexCol(E[akIdx]), '#cfefff', 0.3+0.45*ph);
+          c1 = RB.lerpHex(hexCol(E[akIdx]), '#eafcff', 0.45+0.5*ph);
           ctx.save();
-          ctx.shadowColor = 'rgba(160,225,255,'+(0.35+0.45*ph).toFixed(2)+')';
-          ctx.shadowBlur = 12*S;
+          ctx.shadowColor = 'rgba(170,235,255,'+(0.5+0.4*ph).toFixed(2)+')';
+          ctx.shadowBlur = 16*S;
           ctx.fillStyle = c1; ctx.fillRect(cx+2*S,cy+2*S,cell-6*S,cell-6*S);
           ctx.restore();
         } else c1 = '#2a3c57';

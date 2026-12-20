@@ -2,6 +2,10 @@
 // с WebAudio-MIDI-синтезатором как резервным вариантом.
 (function(){
   const RB = window.RB = window.RB || {};
+  // Переключатель звукового банка на уровне исходников:
+  //  'lloyd'     — реальный банк N95 (Lloyd Bank 05.05, расшифрован из прошивки RM-159),
+  //  'reference' — Series60_3rd_edition.sf2 (community-рендер, прежний вариант)
+  const SOUND_SET = 'lloyd';
   const midiFreq = m => 440 * Math.pow(2, (m - 69) / 12);
   class AudioSys {
     constructor(){
@@ -24,8 +28,12 @@
       this.pendingJingles = [];
     }
     fetchAudio(id, ext){
-      return fetch('assets/audio/' + id + '.' + ext)
-        .then(r => { if (!r.ok) throw new Error('http '+r.status); return r.arrayBuffer(); });
+      const dir = SOUND_SET === 'reference' ? 'reference/' : 'lloyd/';
+      const fallbackDir = SOUND_SET === 'reference' ? 'lloyd/' : 'reference/';
+      return fetch('assets/audio/' + dir + id + '.' + ext)
+        .then(r => { if (!r.ok) throw new Error('http '+r.status); return r.arrayBuffer(); })
+        .catch(() => fetch('assets/audio/' + fallbackDir + id + '.' + ext)
+          .then(r => { if (!r.ok) throw new Error('http '+r.status); return r.arrayBuffer(); }));
     }
     preload(ids){
       for (const id of ids.map(String)){
