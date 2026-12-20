@@ -2,13 +2,10 @@
 // с WebAudio-MIDI-синтезатором как резервным вариантом.
 (function(){
   const RB = window.RB = window.RB || {};
-  // Переключатель звукового банка на уровне исходников:
-  //  'lloyd'     — реальный банк N95 (Lloyd Bank 05.05, расшифрован из прошивки RM-159),
-  //  'reference' — Series60_3rd_edition.sf2 (community-рендер, прежний вариант)
-  const SOUND_SET = 'lloyd';
   const midiFreq = m => 440 * Math.pow(2, (m - 69) / 12);
   class AudioSys {
     constructor(){
+      this.soundSet = 'lloyd'; // см. SOUND_SETS; меняется из настроек игры (setSoundSet)
       this.enabled = true;
       this.ctx = null;
       this.master = null;
@@ -27,13 +24,31 @@
       this.pendingMusic = null;
       this.pendingJingles = [];
     }
+    // Наборы рендеров: 'lloyd' — реальный банк N95 (Lloyd Bank 05.05 из прошивки),
+    // 'charlie' — Charlie Bank (S60 2nd), 'tongbao' — Tongbao Bank (S40),
+    // 'reference' — Series60_3rd_edition.sf2 (community-рендер)
+    static SOUND_SETS = ['lloyd','charlie','tongbao','reference'];
     fetchAudio(id, ext){
-      const dir = SOUND_SET === 'reference' ? 'reference/' : 'lloyd/';
-      const fallbackDir = SOUND_SET === 'reference' ? 'lloyd/' : 'reference/';
-      return fetch('assets/audio/' + dir + id + '.' + ext)
-        .then(r => { if (!r.ok) throw new Error('http '+r.status); return r.arrayBuffer(); })
-        .catch(() => fetch('assets/audio/' + fallbackDir + id + '.' + ext)
-          .then(r => { if (!r.ok) throw new Error('http '+r.status); return r.arrayBuffer(); }));
+      const order = [this.soundSet].concat(AudioSys.SOUND_SETS.filter(s => s !== this.soundSet));
+      const tryFetch = list => {
+        if (!list.length) return Promise.reject(new Error('all sets failed'));
+        const [first, ...rest] = list;
+        return fetch('assets/audio/' + first + '/' + id + '.' + ext)
+          .then(r => { if (!r.ok) throw new Error('http '+r.status); return r.arrayBuffer(); })
+          .catch(() => tryFetch(rest));
+      };
+      return tryFetch(order);
+    }
+    setSoundSet(s){
+      if (!AudioSys.SOUND_SETS.includes(s) || s === this.soundSet) return;
+      this.soundSet = s;
+      // сбросить загруженные буферы и перезапустить текущий трек из нового набора
+      const wasId = this.track ? this.track.id : null;
+      const wasLoop = this.track ? this.track.loop : true;
+      this.buffers = {}; this.raw = {}; this.preloads = {}; this.failed = {}; this.decoding = {};
+      this.stopMusic();
+      this.pausedTrack = null;
+      if (wasId && this.enabled) this.playMusic(wasId, wasLoop);
     }
     preload(ids){
       for (const id of ids.map(String)){

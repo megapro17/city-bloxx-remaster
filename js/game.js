@@ -9,7 +9,7 @@
   function defaultSave(){
     return {
       version:1,
-      settings:{ lang:'ru-RU', sound:true, lastName:'PLAYER' },
+      settings:{ lang:'ru-RU', sound:true, lastName:'PLAYER', soundSet:'lloyd' },
       city:null,
       cityTower:null,
       quick:null,
@@ -45,6 +45,9 @@
       this.save = loadSave();
       RB.setLang(this.save.settings.lang);
       RB.audio.enabled = !!this.save.settings.sound;
+      const sets = RB.audio.constructor.SOUND_SETS;
+      this.save.settings.soundSet = sets.includes(this.save.settings.soundSet) ? this.save.settings.soundSet : 'lloyd';
+      RB.audio.soundSet = this.save.settings.soundSet;
       this.gl = null;
       this.screen = 'menu';
       this.city = null;
@@ -934,10 +937,22 @@
       }
       // settings buttons
       const sy = panelY + panelH - 42*S;
-      const btnH = 24*S, btnW = (panelW-32*S)/3;
-      const labels = [ RB.x('language') + ': ' + RB.getLocale(), RB.audio.enabled?RB.x('sound_on'):RB.x('sound_off'), RB.x('fullscreen') ];
-      const actions = [ ()=>this.openLangMenu(false), ()=>this.toggleSound(), ()=>this.toggleFullscreen() ];
-      for (let i=0;i<3;i++){
+      const btnH = 24*S, btnW = (panelW-32*S)/4;
+      const sets = RB.audio.constructor.SOUND_SETS;
+      const bankName = s => s.charAt(0).toUpperCase() + s.slice(1);
+      const labels = [ RB.x('language') + ': ' + RB.getLocale(), RB.audio.enabled?RB.x('sound_on'):RB.x('sound_off'), RB.x('bank') + ': ' + bankName(RB.audio.soundSet), RB.x('fullscreen') ];
+      const actions = [
+        ()=>this.openLangMenu(false),
+        ()=>this.toggleSound(),
+        ()=>{ // цикл звуковых банков
+          const next = sets[(sets.indexOf(RB.audio.soundSet)+1) % sets.length];
+          RB.audio.setSoundSet(next);
+          this.save.settings.soundSet = next; this.persist();
+          RB.audio.sfx('click');
+        },
+        ()=>this.toggleFullscreen()
+      ];
+      for (let i=0;i<4;i++){
         const bx = panelX + 12*S + i*(btnW+8*S);
         ctx.fillStyle='rgba(20,48,86,0.9)'; ctx.fillRect(bx, sy, btnW, btnH);
         ctx.strokeStyle='#7fb6e6'; ctx.lineWidth=1*S; ctx.strokeRect(bx+0.5, sy+0.5, btnW-1, btnH-1);
