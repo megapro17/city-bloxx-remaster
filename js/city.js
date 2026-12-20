@@ -509,19 +509,42 @@
       ctx.imageSmoothingEnabled=false;
       ctx.drawImage(sp, frame*fw,0,fw,fh, Math.round(gridX+c*cell + (cell-dw)/2), Math.round(gridY+(r+1)*cell - dh - 5*S), Math.round(dw), Math.round(dh));
     }
-    // ghost building in placement mode
-    if (T.mode==='place' && !T.anim && T.ci>=0){
+    // ghost building in placement mode: в оригинале башня «летит» к выбранному участку
+    // (k.java:940-960) и паркуется у зоны сноса, когда участок не выбран
+    if (T.mode==='place' && !T.anim){
+      if (T._pCi!==T.ci || T._pCj!==T.cj){
+        if (T._lastPos && T.ci>=0) { T._flyFrom = {x:T._lastPos.x, y:T._lastPos.y}; T._flyT0 = performance.now(); }
+        T._pCi = T.ci; T._pCj = T.cj;
+      }
       const sp = sprites[25+T.W-1];
-      const idx=T.cj*5+T.ci;
-      const valid = T.cheat || T.req[idx]>=T.W-1;
       if (sp){
         const fw=sp.width/4, fh=sp.height;
         const sc=(cell*0.9)/fh, dw=fw*sc, dh=fh*sc;
-        ctx.globalAlpha = valid?0.92:0.45;
-        ctx.imageSmoothingEnabled=false;
-        const bob = Math.sin((T.fade||0)/160)*0; // no bob
-        ctx.drawImage(sp, RB.clamp(T.Y,0,3)*fw,0,fw,fh, Math.round(gridX+T.ci*cell+(cell-dw)/2), Math.round(gridY+(T.cj+1)*cell - dh - 8*S), Math.round(dw), Math.round(dh));
-        ctx.globalAlpha=1;
+        let tx, ty, ghost=true;
+        if (T.ci>=0){
+          const idx=T.cj*5+T.ci;
+          const valid = T.cheat || T.req[idx]>=T.W-1;
+          tx = gridX+T.ci*cell+(cell-dw)/2;
+          ty = gridY+(T.cj+1)*cell - dh - 8*S;
+          if (T._flyFrom && performance.now() - (T._flyT0||0) < 340){
+            const t = RB.clamp((performance.now()-T._flyT0)/340, 0, 1), e = 1-Math.pow(1-t,2);
+            tx = T._flyFrom.x + (tx-T._flyFrom.x)*e;
+            ty = T._flyFrom.y + (ty-T._flyFrom.y)*e - Math.sin(Math.PI*t)*26*S;
+          }
+          ctx.globalAlpha = valid?0.92:0.45;
+        } else if (!portrait){
+          // парковка у зоны сноса
+          const dlW2 = 48*S, dlX2 = gridX - dlW2 - 4*S, dlY2 = gridY + gridW - 62*S;
+          tx = dlX2 + (dlW2-dw)/2;
+          ty = dlY2 + 6*S;
+          ghost = false;
+        } else { tx = ty = null; }
+        if (tx !== null){
+          ctx.imageSmoothingEnabled=false;
+          ctx.drawImage(sp, RB.clamp(T.Y,0,3)*fw,0,fw,fh, Math.round(tx), Math.round(ty), Math.round(dw), Math.round(dh));
+          ctx.globalAlpha=1;
+          T._lastPos = {x:tx, y:ty};
+        }
       }
     }
     // demolition lot to the left of grid (на широком экране)
