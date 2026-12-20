@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>City Bloxx — Remaster</title>
+<link rel="icon" type="image/png" href="assets/icon.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <canvas id="bg"></canvas>
+  <canvas id="gl"></canvas>
+  <canvas id="fg"></canvas>
+  <div id="loading"><div class="logo">CITY BLOXX</div><div id="loadText">Загрузка...</div></div>
+  <div id="nameOverlay" class="hidden">
+    <div class="nameBox">
+      <div id="nameTitle">Введите имя</div>
+      <input id="nameInput" maxlength="10" autocomplete="off" spellcheck="false">
+      <button id="nameSave">OK</button>
+    </div>
+  </div>
+  <script src="data/lang.js"></script>
+  <script src="data/music.js"></script>
+  <script src="data/skyline.js"></script>
+  <script src="data/meshes.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/font.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/gl.js"></script>
+  <script src="js/tower.js"></script>
+  <script src="js/city.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
