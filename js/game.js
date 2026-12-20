@@ -1113,13 +1113,6 @@
       if (maxScroll > 12*S){
         RB.font.draw(ctx, '▲▼', tx+textWrapW-26*S, viewY+textH-14*S, {size:0.65*S, color:'#915555'});
       }
-      // бейдж-клавиша img_0 (красная «5», кадр 2) снизу по центру — как в оригинале
-      const aj = RB.app && RB.app.assets ? RB.app.assets.sprites[0] : null;
-      if (aj && elapsed > 600){
-        ctx.save(); ctx.beginPath(); ctx.rect(W/2-9*KS, pyS+ph-30*KS, 18*KS, 18*KS); ctx.clip();
-        ctx.drawImage(aj, W/2-9*KS, pyS+ph-30*KS - 2*18*KS, 18*KS, 54*KS);
-        ctx.restore();
-      }
       // кнопки: белые с чёрным текстом, выбранный — оранжевая рамка #F83600
       const n=d.buttons.length;
       const bw=Math.min(140*S, (pw-40*S - (n-1)*10*S)/n);
@@ -1163,7 +1156,13 @@
       if (this.dialog || this.pause) return;
       const W=V.w,H=V.h,S=RB.uiScale(V);
       const bw=32*S, bh=26*S;
-      const bx=(this.screen==='city') ? 62*S : 6*S, by=6*S;
+      if (this.screen==='city'){
+        // под классическим баром справа (не перекрывает барабаны/боксы)
+        const KC=(H/S)/320, topH=58*KC*S;
+        var bx = W-bw-8*S, by = topH+2*S;
+      } else {
+        var bx = 6*S, by = 6*S;
+      }
       ctx.fillStyle='rgba(10,26,50,0.78)'; ctx.fillRect(bx,by,bw,bh);
       ctx.strokeStyle='#f5d76e'; ctx.lineWidth=1.5*S; ctx.strokeRect(bx+0.5,by+0.5,bw-1,bh-1);
       ctx.fillStyle='#ffe45c';

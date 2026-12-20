@@ -391,11 +391,11 @@
         const sc = Math.min((cardH-8*S)/fh, (cardW*0.30)/fw);
         ctx.imageSmoothingEnabled=false;
         ctx.globalAlpha = selected?1:0.88;
-        ctx.drawImage(sp, 3*fw,0,fw,fh, Math.round(cardX+cardW-6*S-fw*sc), Math.round(cy+(cardH-fh*sc)/2), Math.round(fw*sc), Math.round(fh*sc));
+        ctx.drawImage(sp, 3*fw,0,fw,fh, Math.round(cardX+cardW-6*S-fw*sc), Math.round(cy+(cardH-fh*sc)/2 - 4*S), Math.round(fw*sc), Math.round(fh*sc));
         ctx.globalAlpha = 1;
       }
       if (!unlocked){
-        RB.font.draw(ctx, '>'+unlockPop(i), cardX+5*S, cy+cardH-13*S, {size:0.62*S, color:'#ffb086'});
+        RB.font.draw(ctx, '>'+unlockPop(i), cardX+cardW-5*S, cy+cardH-13*S, {size:0.62*S, color:'#ffb086', align:'right'});
       } else if (i <= T.m){
         RB.font.draw(ctx, '★', cardX+textW-4*S, cy+cardH-15*S, {size:0.85*S, color:'#ffe45c'});
       }
@@ -431,7 +431,7 @@
         if (!unlocked){
           RB.font.draw(ctx, '>'+unlockPop(i), cx+cardW/2, cy+cardH-14*S, {size:0.6*S, color:'#ffb086', align:'center'});
         } else if (i <= T.m){
-          RB.font.draw(ctx, '★', cx+cardW-12*S, cy+cardH-16*S, {size:0.85*S, color:'#ffe45c'});
+          RB.font.draw(ctx, '★', cx+cardW-12*S, cy+6*S, {size:0.85*S, color:'#ffe45c'});
         }
         if (T.mode==='overview' && unlocked && !T.anim && !(T.buildTimer > 0)){
           app.addHotspot(cx, cy, cardW, cardH, ()=>{ T.e=i; RB.audio.sfx('move'); });
@@ -654,7 +654,7 @@
       const btnW = rightW-20*S, btnH = 30*S;
       const btnX = rx+10*S, btnY = ry+mainH-btnH-12*S;
       drawBtn(btnX, btnY, btnW, btnH, st.label, st.enabled, true, doAction);
-      RB.font.draw(ctx, RB.x('ctrl_menu'), rx+rightW/2, btnY+btnH+8*S, {size:0.62*S, color:'#a9c3de', align:'center'});
+      RB.font.draw(ctx, RB.x('ctrl_menu'), rx+rightW-10*S, ry+9*S, {size:0.62*S, color:'#a9c3de', align:'right'});
     } else {
       // портретная раскладка: компактная панель под картой
       drawPanel(ctx, infoX, infoY, infoW, infoH, {bg:'rgba(13,34,66,0.85)'});
