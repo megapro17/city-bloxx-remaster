@@ -452,10 +452,18 @@
       ctx.fillStyle = hexCol(D[akIdx]); ctx.fillRect(cx,cy,cell-2*S,cell-2*S);
       let c1 = hexCol(E[akIdx]);
       if (T.mode==='place' && T.ci>=0 && !T.anim){
-        if (valid) c1 = ((Math.floor(T.buildTimer/120)+idx)%2===0)?'#8fe3ff':'#5cb9ef';
-        else c1 = '#2a3c57';
+        if (valid){
+          // плавная пульсация заливки (400мс, как интерполяция k.ax в k.java:887-897) + свечение
+          const ph = (Math.sin(performance.now()/400*Math.PI*2)+1)/2;
+          c1 = RB.lerpHex(hexCol(E[akIdx]), '#cfefff', 0.3+0.45*ph);
+          ctx.save();
+          ctx.shadowColor = 'rgba(160,225,255,'+(0.35+0.45*ph).toFixed(2)+')';
+          ctx.shadowBlur = 12*S;
+          ctx.fillStyle = c1; ctx.fillRect(cx+2*S,cy+2*S,cell-6*S,cell-6*S);
+          ctx.restore();
+        } else c1 = '#2a3c57';
       }
-      ctx.fillStyle = c1; ctx.fillRect(cx+2*S,cy+2*S,cell-6*S,cell-6*S);
+      if (!ctx.shadowBlur){ ctx.fillStyle = c1; ctx.fillRect(cx+2*S,cy+2*S,cell-6*S,cell-6*S); }
       ctx.fillStyle = hexCol(E[akIdx]); ctx.fillRect(cx+4*S,cy+4*S,cell-10*S,cell-10*S);
       if (isCursor && !T.anim){
         ctx.strokeStyle='#ffe45c'; ctx.lineWidth=Math.max(2,2.5*S);

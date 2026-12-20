@@ -183,6 +183,11 @@
     return x;
   };
   RB.lerp = (a,b,t)=> a+(b-a)*t;
+  RB.lerpHex = (h1,h2,t)=>{
+    const p=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
+    const a=p(h1),b=p(h2);
+    return 'rgb('+Math.round(a[0]+(b[0]-a[0])*t)+','+Math.round(a[1]+(b[1]-a[1])*t)+','+Math.round(a[2]+(b[2]-a[2])*t)+')';
+  };
   RB.fmt = n => String(Math.max(0,Math.round(n)));
   // ===== Классический HUD города — порт k.a(Graphics) (k.java:685-800) =====
   RB.JC = v => '#' + ((v & 0xFFFFFF) >>> 0).toString(16).padStart(6, '0');

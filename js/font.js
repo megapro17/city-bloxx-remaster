@@ -2,13 +2,27 @@
 // с сохранением пиксельной стилистики остальных элементов.
 (function(){
   const RB = window.RB = window.RB || {};
-  const FONT_STACK = '"DejaVu Sans Mono","Liberation Mono","Noto Sans Mono","Courier New",monospace';
+  // Системные шрифты S60 из прошивки N95 (handoff_s60.md): Regular + SemiBold (weight 700),
+  // метрики: upem 2048, ascent 1886, descent 348, lineExtent 1.09082 em
+  const FONT_STACK = '"Nokia Hindi S60","NokiaHindiS60-Regular","DejaVu Sans Mono","Liberation Mono","Courier New",monospace';
+  const FONT_STACK_BOLD = '"Nokia Hindi S60 SemiBold","NokiaHindiS60-SemiBold","Nokia Hindi S60","DejaVu Sans Mono","Courier New",monospace';
+  // предзагрузка шрифтов до первого рендера
+  try {
+    ['assets/fonts/nohindisnr60.ttf','assets/fonts/nohindissb60.ttf'].forEach((u,i)=>{
+      const f = new FontFace(i===0 ? 'Nokia Hindi S60' : 'Nokia Hindi S60 SemiBold', 'url('+u+')');
+      document.fonts.add(f); f.load().catch(()=>{});
+    });
+  } catch(e){}
   const measCtx = document.createElement('canvas').getContext('2d');
   const cache = new Map();
   function pxFor(size, minPx){
     return Math.max(minPx || 8, (size || 1) * 10);
   }
-  function fontStr(px, weight){ return (weight || 'bold') + ' ' + px + 'px ' + FONT_STACK; }
+  function fontStr(px, weight){
+    // OS/2 weightClass: Regular 400, SemiBold 700 — bold-запрос уходит в SemiBold
+    const bold = (weight === 'bold' || weight === '700' || weight === 700);
+    return (bold ? '400 ' : '400 ') + px + 'px ' + (bold ? FONT_STACK_BOLD : FONT_STACK);
+  }
   function wrapLines(text, px, wrapW){
     const key = String(text) + '|' + px + '|' + (wrapW ? Math.floor(wrapW) : 0);
     let hit = cache.get(key);

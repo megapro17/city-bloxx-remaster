@@ -30,8 +30,8 @@
     preload(ids){
       for (const id of ids.map(String)){
         if (this.raw[id] || this.preloads[id] || this.failed[id]) continue;
-        const p = this.fetchAudio(id, 'ogg')
-          .then(ab => { this.raw[id] = ab; this.ext[id] = 'ogg'; if (this.ctx && this.ctx.state === 'running') this.decode(id); })
+        const p = this.fetchAudio(id, 'flac')
+          .then(ab => { this.raw[id] = ab; this.ext[id] = 'flac'; if (this.ctx && this.ctx.state === 'running') this.decode(id); })
           .catch(() => this.fetchAudio(id, 'm4a')
             .then(ab => { this.raw[id] = ab; this.ext[id] = 'm4a'; if (this.ctx && this.ctx.state === 'running') this.decode(id); })
             .catch(() => { this.failed[id] = true; }));
