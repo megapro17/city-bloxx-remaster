@@ -269,11 +269,18 @@
       if (this.pause){ this.pauseKey(act); return; }
       if (this.screen === 'menu'){
         const items = this.menuItems();
-        if (act==='up'){ this.menuSel = (this.menuSel + items.length - 1) % items.length; RB.audio.sfx('move'); }
-        else if (act==='down'){ this.menuSel = (this.menuSel + 1) % items.length; RB.audio.sfx('move'); }
-        else if (act==='ok'){ const it=items[this.menuSel]; if (it && it.action){ RB.audio.sfx('click'); it.action(); } }
+        if (act==='up'){ this.menuSetSel = null; this.menuSel = (this.menuSel + items.length - 1) % items.length; RB.audio.sfx('move'); }
+        else if (act==='down'){ this.menuSetSel = null; this.menuSel = (this.menuSel + 1) % items.length; RB.audio.sfx('move'); }
+        else if (act==='ok'){
+          if (this.menuSetSel !== null){ this._menuSetActions && this._menuSetActions[this.menuSetSel] && this._menuSetActions[this.menuSetSel](); }
+          else { const it=items[this.menuSel]; if (it && it.action){ RB.audio.sfx('click'); it.action(); } }
+        }
         else if (act==='menu'){ /* nothing */ }
-        else if (act==='left' || act==='right'){ if (rawKey==='l'||rawKey==='L'){} }
+        else if (act==='left' || act==='right'){
+          const n = 4;
+          this.menuSetSel = (this.menuSetSel === null) ? 0 : (this.menuSetSel + (act==='right'?1:n-1)) % n;
+          RB.audio.sfx('move');
+        }
       } else if (this.screen === 'city'){
         if (act==='menu' || act==='back'){ this.openPause(); return; }
         let key = act;
@@ -763,11 +770,27 @@
       };
       drawCol(entries.music, 0, lx, colW);
       drawCol(entries.sfx, 9, rx, colW);
-      // нижняя строка: подсказка + кнопки
+      // нижняя строка: подсказка + кнопки (Стоп, Банк, Назад)
       const by = py + panelH - 32*S;
-      RB.font.draw(ctx, RB.x('ost_hint'), lx, by+7*S, {size:0.66*S, color:'#a9c3de', wrapW: panelW - 196*S});
-      const btnH = 24*S, btnW = 76*S;
-      const stopX = px + panelW - 14*S - btnW*2 - 8*S, backX = px + panelW - 14*S - btnW;
+      const btnH = 24*S, btnW = 76*S, bankW = 96*S;
+      const backX = px + panelW - 14*S - btnW;
+      const stopX = backX - 8*S - btnW;
+      const bankX = stopX - 8*S - bankW;
+      RB.font.draw(ctx, RB.x('ost_hint'), lx, by+7*S, {size:0.62*S, color:'#a9c3de', wrapW: bankX - lx - 10*S});
+      {
+        const sets = RB.audio.constructor.SOUND_SETS;
+        const bankName = s => s.charAt(0).toUpperCase() + s.slice(1);
+        ctx.fillStyle='rgba(20,48,86,0.95)'; ctx.fillRect(bankX, by, bankW, btnH);
+        ctx.strokeStyle='#8fe3ff'; ctx.lineWidth=1.5*S; ctx.strokeRect(bankX+0.5, by+0.5, bankW-1, btnH-1);
+        RB.font.draw(ctx, RB.x('bank') + ': ' + bankName(RB.audio.soundSet), bankX+bankW/2, by+6*S, {size:0.7*S, color:'#dff0ff', align:'center'});
+        this.addHotspot(bankX, by, bankW, btnH, ()=>{
+          const next = sets[(sets.indexOf(RB.audio.soundSet)+1) % sets.length];
+          RB.audio.setSoundSet(next);
+          this.save.settings.soundSet = next; this.persist();
+          if (this.ostPlaying !== undefined && this.ostPlaying) this.playOstEntry(this.ostSel);
+          RB.audio.sfx('click');
+        });
+      }
       ctx.fillStyle='rgba(20,48,86,0.95)'; ctx.fillRect(stopX, by, btnW, btnH);
       ctx.strokeStyle='#ff8b6a'; ctx.lineWidth=1.5*S; ctx.strokeRect(stopX+0.5, by+0.5, btnW-1, btnH-1);
       RB.font.draw(ctx, RB.x('ost_stop'), stopX+btnW/2, by+6*S, {size:0.78*S, color:'#ffd9c9', align:'center'});
@@ -941,6 +964,7 @@
       const sets = RB.audio.constructor.SOUND_SETS;
       const bankName = s => s.charAt(0).toUpperCase() + s.slice(1);
       const labels = [ RB.x('language') + ': ' + RB.getLocale(), RB.audio.enabled?RB.x('sound_on'):RB.x('sound_off'), RB.x('bank') + ': ' + bankName(RB.audio.soundSet), RB.x('fullscreen') ];
+      this.menuSetSel = this.menuSetSel || null;
       const actions = [
         ()=>this.openLangMenu(false),
         ()=>this.toggleSound(),
@@ -956,9 +980,14 @@
         const bx = panelX + 12*S + i*(btnW+8*S);
         ctx.fillStyle='rgba(20,48,86,0.9)'; ctx.fillRect(bx, sy, btnW, btnH);
         ctx.strokeStyle='#7fb6e6'; ctx.lineWidth=1*S; ctx.strokeRect(bx+0.5, sy+0.5, btnW-1, btnH-1);
-        RB.font.draw(ctx, labels[i], bx+btnW/2, sy+6*S, {size:0.7*S, color:'#dff0ff', align:'center'});
+        if (this.menuSetSel === i){
+          ctx.strokeStyle='#ffe97a'; ctx.lineWidth=2*S;
+          ctx.strokeRect(bx-1.5, sy-1.5, btnW+3, btnH+3);
+        }
+        RB.font.draw(ctx, labels[i], bx+btnW/2, sy+6*S, {size:0.6*S, color:'#dff0ff', align:'center', wrapW:btnW-4*S});
         this.addHotspot(bx, sy, btnW, btnH, actions[i]);
       }
+      this._menuSetActions = actions;
       RB.font.draw(ctx, RB.x('credits'), W/2, H-30*S, {size:0.6*S, color:'rgba(23,50,94,0.8)', align:'center', wrapW:W-20*S});
       // классическая softkey-полоса (оригинал: Select / Exit)
       ctx.fillStyle='#000000'; ctx.fillRect(0, H-22*S, W, 22*S);
