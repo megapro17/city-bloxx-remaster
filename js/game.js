@@ -1157,12 +1157,18 @@
       const W=V.w,H=V.h,S=RB.uiScale(V);
       const bw=32*S, bh=26*S;
       if (this.screen==='city'){
-        // под классическим баром справа (не перекрывает барабаны/боксы)
+        // «язычок» под классическим баром в его же стиле (бежевый, тёмные полоски)
         const KC=(H/S)/320, topH=58*KC*S;
-        var bx = W-bw-8*S, by = topH+2*S;
-      } else {
-        var bx = 6*S, by = 6*S;
+        var bx = W-bw-10*S, by = topH-2*S;
+        ctx.fillStyle='#AD9C83'; ctx.fillRect(bx,by,bw,bh+4*S);
+        ctx.strokeStyle='#140C0C'; ctx.lineWidth=1.5*S;
+        ctx.strokeRect(bx+0.5,by+0.5,bw-1,bh+3*S-1);
+        ctx.fillStyle='#513030';
+        for (let i=0;i<3;i++) ctx.fillRect(bx+7*S, by+6*S+i*6*S, bw-14*S, 2.5*S);
+        this.addHotspot(bx,by,bw,bh+4*S, ()=>{ this.openPause(); });
+        return;
       }
+      var bx = 6*S, by = 6*S;
       ctx.fillStyle='rgba(10,26,50,0.78)'; ctx.fillRect(bx,by,bw,bh);
       ctx.strokeStyle='#f5d76e'; ctx.lineWidth=1.5*S; ctx.strokeRect(bx+0.5,by+0.5,bw-1,bh-1);
       ctx.fillStyle='#ffe45c';
