@@ -3,6 +3,27 @@
 (function(){
   const RB = window.RB = window.RB || {};
   const midiFreq = m => 440 * Math.pow(2, (m - 69) / 12);
+  // Некоторые рендеры (особенно lloyd) содержат длинный хвост тишины (5-8 c).
+  // Обрезаем его по последнему слышимому сэмплу, чтобы музыка зацикливалась без пауз,
+  // а джинглы не «глушили» музыку на время пустого хвоста.
+  function activeEnd(buf){
+    if (buf._activeEnd !== undefined) return buf._activeEnd;
+    try {
+      const sr = buf.sampleRate, n = buf.length;
+      const chs = [];
+      for (let c=0; c<buf.numberOfChannels; c++) chs.push(buf.getChannelData(c));
+      const th = 0.0025;
+      let last = -1;
+      for (let i=n-1; i>=0; i--){
+        let v = 0;
+        for (const d of chs){ const a = Math.abs(d[i]); if (a > v) v = a; }
+        if (v > th){ last = i; break; }
+      }
+      const end = last >= 0 ? Math.min(buf.duration, (last + 1) / sr + 0.12) : buf.duration;
+      buf._activeEnd = Math.max(0.2, end);
+    } catch(e){ buf._activeEnd = buf.duration; }
+    return buf._activeEnd;
+  }
   class AudioSys {
     constructor(){
       this.soundSet = 'lloyd'; // см. SOUND_SETS; меняется из настроек игры (setSoundSet)
@@ -171,6 +192,7 @@
     startTrackBuffer(tr){
       const ctx = this.ctx, buf = this.buffers[tr.id];
       const src = ctx.createBufferSource(); src.buffer = buf; src.loop = !!tr.loop;
+      if (src.loop){ src.loopStart = 0; src.loopEnd = activeEnd(buf); }
       src.connect(this.musicGain);
       tr.src = src; tr.started = true; tr.synth = false;
       tr.startT = ctx.currentTime;
@@ -181,7 +203,7 @@
       const tr = this.track;
       if (!tr || tr.paused) return;
       if (tr.started && tr.src && this.buffers[tr.id]){
-        const dur = this.buffers[tr.id].duration;
+        const dur = activeEnd(this.buffers[tr.id]);
         tr.paused = true;
         tr.pausedAt = ((this.ctx.currentTime - (tr.startT||0)) % Math.max(0.01, dur) + dur) % Math.max(0.01, dur);
         try { tr.src.stop(); } catch(e){}
@@ -209,10 +231,12 @@
     startTrackBufferAt(tr, off){
       const ctx = this.ctx, buf = this.buffers[tr.id];
       const src = ctx.createBufferSource(); src.buffer = buf; src.loop = !!tr.loop;
+      const end = activeEnd(buf);
+      if (src.loop){ src.loopStart = 0; src.loopEnd = end; }
       src.connect(this.musicGain);
       tr.src = src; tr.started = true; tr.synth = false;
       tr.startT = ctx.currentTime - (off||0);
-      src.start(0, (off||0) % buf.duration);
+      src.start(0, (off||0) % end);
     }
     duck(ms, level){
       if (!this.ctx || !this.musicGain) return;
@@ -246,11 +270,12 @@
     playJingleBuffer(id, opt){
       if (!this.ctx || !this.buffers[id] || !this.enabled) return;
       const ctx = this.ctx, buf = this.buffers[id];
+      const dur = activeEnd(buf);
       const src = ctx.createBufferSource(); src.buffer = buf;
       const g = ctx.createGain(); g.gain.value = (opt.gain !== undefined) ? opt.gain : 0.9;
       src.connect(g); g.connect(this.sfxGain || this.master);
-      src.start();
-      if (opt.duck !== false) this.duck(buf.duration * 1000 + 150, 0.22);
+      src.start(0, 0, dur);
+      if (opt.duck !== false) this.duck(dur * 1000 + 150, 0.22);
     }
     // ---------- резервный MIDI-синтезатор ----------
     startSynthMusic(tr){

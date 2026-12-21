@@ -149,7 +149,7 @@
       show(RB.t(36), null, 0); return;
     }
     if (!T.flags[1]){ T.flags[1]=true; show(RB.t(37), null, 1); return; }
-    if (!T.flags[2]){ T.flags[2]=true; show(RB.t(38,[RB.keyName()]), null, 2); return; }
+    if (!T.flags[2]){ T.flags[2]=true; show(RB.isTouch()? RB.x('touch_select_hint') : RB.t(38,[RB.keyName()]), null, 2); return; }
     if (!T.flags[5] && T.h===1){ T.flags[5]=true; show(RB.t(41,[THRESH[1]]), null, 5); return; }
     if (T.h>1 && T.h<20 && !T.flags[4+T.h]){
       T.flags[4+T.h]=true;
@@ -272,7 +272,8 @@
       T.flags[3] = true;
       T.tutWaiting = true;
       app.persist();
-      app.showDialog(RB.t(39,['←','→','↑','↓',RB.keyName()])+'\n'+RB.t(158), null, [{label:RB.x('ok'), action:()=>{ T.tutWaiting=false; }}]);
+      const placeHint = RB.isTouch() ? RB.x('touch_select_hint') : RB.t(39,['←','→','↑','↓',RB.keyName()]);
+      app.showDialog(placeHint+'\n'+RB.t(158), null, [{label:RB.x('ok'), action:()=>{ T.tutWaiting=false; }}]);
     }
     app.persist();
   }
@@ -326,7 +327,9 @@
     ctx.globalAlpha=1;
 
     const pad = 10*S;
-    const KC = (H/S)/320;      // масштаб логики оригинала 240x320 -> экран ремастера
+    // Классический интерфейс оригинала рассчитан на 240x320. На узком портретном экране
+    // вписываем его по ширине (240 ед.), иначе правая часть HUD уезжает за край.
+    const KC = Math.min((H/S)/320, W/(240*S));
     const topH = Math.ceil(58*KC*S);
     // классический верхний бар (порт k.a(Graphics) из k.java:685-800)
     {
@@ -718,13 +721,13 @@
     }
 
     // классическая нижняя строка-сообщение (порт k.java:794-816): белая панель + тикер
-    const K2C = (H/S)/320;
+    const K2C = KC;
     let msg = '';
     if (T.mode==='overview') msg = selectText(T);
     else if (T.mode==='place'){
       if (T.anim && T.anim.kind==='place') msg = T.anim.msg;
       else if (T.anim && T.anim.kind==='discard') msg = RB.x('discard');
-      else msg = (T.ci<0) ? RB.t(64, [RB.keyName()]) : (curPlaceMsg(T) + '  ·  ' + (T.cheat||T.req[T.cj*5+T.ci]>=T.W-1 ? RB.t(65, [RB.keyName()]) : RB.t(66)));
+      else msg = (T.ci<0) ? (RB.isTouch()? RB.x('touch_demolish_hint') : RB.t(64, [RB.keyName()])) : (curPlaceMsg(T) + '  ·  ' + (T.cheat||T.req[T.cj*5+T.ci]>=T.W-1 ? (RB.isTouch()? RB.x('touch_place_hint') : RB.t(65, [RB.keyName()])) : RB.t(66)));
     }
     if (!msg && T.lastMsg) msg = T.lastMsg;
     if (!msg) msg = RB.x('city_help');

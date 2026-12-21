@@ -394,7 +394,7 @@
       if (!this.save.tut.cityTower){
         this.save.tut.cityTower = true;
         this.persist();
-        this.showDialog(RB.t(55,[keyName(), 3]), null, [{label:RB.x('ok')}]);
+        this.showDialog(RB.isTouch() ? RB.x('touch_drop_hint',[3]) : RB.t(55,[keyName(), 3]), null, [{label:RB.x('ok')}]);
       }
     }
     newQuick(){
@@ -409,7 +409,7 @@
       if (!this.save.tut.quickTower){
         this.save.tut.quickTower = true;
         this.persist();
-        this.showDialog(RB.t(34,[keyName(), 3]), null, [{label:RB.x('ok')}]);
+        this.showDialog(RB.isTouch() ? RB.x('touch_drop_hint',[3]) : RB.t(34,[keyName(), 3]), null, [{label:RB.x('ok')}]);
       }
     }
     confirmNewQuick(){
@@ -445,9 +445,10 @@
             this.save.cityTower = null;
             const city = this.city || Object.assign(RB.City.defaults(), this.save.city);
             this.city = city; this.save.city = city;
-            RB.City.enterPlacement(city, T.bl, T.bt, T.bq||0, this);
-            this.tower = null; this.dialog = null; this.pause = null;
+            this.tower = null; this.pause = null;
             this.screen = 'city';
+            // enterPlacement может открыть обучающий диалог — не затираем его!
+            RB.City.enterPlacement(city, T.bl, T.bt, T.bq||0, this);
             this.startMusicForScreen();
             this.persist();
           }}]);
@@ -960,7 +961,8 @@
       }
       // settings buttons
       const sy = panelY + panelH - 42*S;
-      const btnH = 24*S, btnW = (panelW-32*S)/4;
+      const btnH = 24*S, btnGap = 6*S;
+      const btnW = (panelW - 24*S - 3*btnGap)/4;
       const sets = RB.audio.constructor.SOUND_SETS;
       const bankName = s => s.charAt(0).toUpperCase() + s.slice(1);
       const labels = [ RB.x('language') + ': ' + RB.getLocale(), RB.audio.enabled?RB.x('sound_on'):RB.x('sound_off'), RB.x('bank') + ': ' + bankName(RB.audio.soundSet), RB.x('fullscreen') ];
@@ -977,7 +979,7 @@
         ()=>this.toggleFullscreen()
       ];
       for (let i=0;i<4;i++){
-        const bx = panelX + 12*S + i*(btnW+8*S);
+        const bx = panelX + 12*S + i*(btnW+btnGap);
         ctx.fillStyle='rgba(20,48,86,0.9)'; ctx.fillRect(bx, sy, btnW, btnH);
         ctx.strokeStyle='#7fb6e6'; ctx.lineWidth=1*S; ctx.strokeRect(bx+0.5, sy+0.5, btnW-1, btnH-1);
         if (this.menuSetSel === i){
@@ -1047,7 +1049,7 @@
       RB.font.draw(ctx, RB.x('controls_title'), px+pw/2, py+12*S, {size:1.3*S, color:'#ffe45c', align:'center'});
       const content = [
         RB.x('city_help'), '', RB.x('quick_help'), '',
-        RB.x('controls_title')+':', RB.x('ctrl_move'), RB.x('ctrl_drop'), RB.x('ctrl_place'), RB.x('ctrl_menu'), RB.x('ctrl_click'), '',
+        RB.x('controls_title')+':', RB.x('ctrl_move'), RB.x('ctrl_drop'), RB.x('ctrl_place'), RB.x('ctrl_menu'), RB.x('ctrl_click'), RB.x('ctrl_touch'), '',
         RB.t(3,[keyName()]), '', RB.t(2,[RB.keyName()])
       ].join('\n');
       const wrapW = pw-40*S, size=0.86*S;
@@ -1204,7 +1206,7 @@
       if (this.screen==='city'){
         // кнопка паузы вписана в классический бар: на широких экранах — в зазор между
         // одометром и боксами сравнения; на узких — в правый угол белой нижней строки
-        const K=(H/S)/320, KS=K*S, E0=W/KS;
+        const K=Math.min((H/S)/320, W/(240*S)), KS=K*S, E0=W/KS;
         const gapStart=190*KS, gapEnd=(E0-64)*KS;
         let inBar = (gapEnd-gapStart) > bw+12*S;
         var bx, by;

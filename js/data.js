@@ -18,7 +18,10 @@
       resume:'Продолжить', toMenu:'В главное меню', pause:'Пауза', controls:'Управление',
       ctrl_move:'Стрелки / WASD — движение', ctrl_drop:'Пробел / Enter — сбросить блок',
       ctrl_place:'Пробел / Enter — поставить башню', ctrl_menu:'Esc / M — меню',
-      ctrl_click:'Мышь и касание тоже работают', city_title:'Постройка города', quick_title:'Быстрая стройка',
+      ctrl_click:'Мышь и касание тоже работают', ctrl_touch:'На телефоне: касание по экрану и кнопки на экране',
+      drop_btn:'БРОСИТЬ', touch_drop_hint:'Тапните по экрану или нажмите кнопку «БРОСИТЬ», чтобы бросить этаж. Допустимо промахов: %U, после этого строительство будет прекращено. Чем лучше построите, тем больше жителей.',
+      touch_select_hint:'Выберите тип башни на карточках сверху и нажмите кнопку «Строить».', touch_place_hint:'Нажмите «Поставить»', touch_demolish_hint:'Нажмите «Снести», чтобы убрать башню',
+      city_title:'Постройка города', quick_title:'Быстрая стройка',
       build:'Строить', place:'Поставить', cannot_place:'Сюда нельзя ставить', demolish:'Снести',
       discard:'Убрать новую башню в зону сноса', back:'Назад', close:'Закрыть', next:'Далее', ok:'ОК',
       goal_pop:'Цель: %U жителей', next_milestone:'Следующая веха: %U', unlocked:'Открыто',
@@ -49,7 +52,10 @@
       resume:'Resume', toMenu:'Main menu', pause:'Paused', controls:'Controls',
       ctrl_move:'Arrows / WASD — move', ctrl_drop:'Space / Enter — drop block',
       ctrl_place:'Space / Enter — place tower', ctrl_menu:'Esc / M — menu',
-      ctrl_click:'Mouse and touch also work', city_title:'Build city', quick_title:'Quick game',
+      ctrl_click:'Mouse and touch also work', ctrl_touch:'On phone: tap the screen and use on-screen buttons',
+      drop_btn:'DROP', touch_drop_hint:'Tap the screen or press DROP to release the apartment block. You are allowed %U misses before the construction is canceled. The better you build, the more people will come.',
+      touch_select_hint:'Pick a tower type from the cards above and press Build.', touch_place_hint:'Press Place', touch_demolish_hint:'Press Demolish to remove the tower',
+      city_title:'Build city', quick_title:'Quick game',
       build:'Build', place:'Place', cannot_place:'Cannot place here', demolish:'Demolish',
       discard:'Discard the new tower in the demolition lot', back:'Back', close:'Close', next:'Next', ok:'OK',
       goal_pop:'Goal: %U citizens', next_milestone:'Next milestone: %U', unlocked:'Unlocked',
@@ -127,6 +133,7 @@
     return first.concat(rest).map(code=>({code, name:LOCALE_NAMES[code]||code}));
   };
   RB.keyName = function(){ return baseLang === 'en' ? 'SPACE' : 'ПРОБЕЛ'; };
+  RB.isTouch = function(){ try { return (navigator.maxTouchPoints||0) > 0 || !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); } catch(e){ return false; } };
   RB.t = function(id, args){
     const idx = ID2IDX[id];
     let s;

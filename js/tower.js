@@ -21,7 +21,7 @@
       aA:[0,0,0,0,0], aB:[0,0,0,0,0], aC:[0,0,0,0,0], aD:[0,0,0,0,0],
       cG:[0,0,0,0,0], cH:[0,0,0,0,0], cl:[0,0,0,0,0],
       aE:0, aH:1664, aI:0, aJ:2432, aK:0, aL:768, aM:0, aN:0, aO:0,
-      aP:2000, aV:0, aW:2432, aX:512, aY:3000,
+      aP:2000, aV:0, aW:2432, aX:512, aY:0, dropQueued:false,
       cI:128, cM:-800, cN:0, cO:1670, cP:128, cQ:64, cR:0, cS:0,
       bn:0, bm:0, bo:0, bp:0, bq:0, br:0, bt:0, bu:0, bv:0, bw:0,
       bz:0, bA:-2000, bB:0, bC:0, ba:3, bb:0, bc:0, bk:4,
@@ -46,7 +46,7 @@
     T.cg = 0; T.bj[0] = -256; T.aF = new Array(20).fill(0); T.bs=0;
     T.bo=0; T.bp=0; T.bn=0; T.aI=0; T.aJ=2432;
     T.bh=[0,0,0,0,0]; T.bi=[0,0,0,0,0]; T.bj=[0,0,0,0,0];
-    T.aK=0; T.aV=0; T.aW=2432; T.aw[0]=1; T.aH=1664; T.aX=512; T.aY=3000;
+    T.aK=0; T.aV=0; T.aW=2432; T.aw[0]=1; T.aH=1664; T.aX=512; T.aY=0; T.dropQueued=false;
     T.aA[0]=T.aJ-T.aH; T.aL=T.aJ-T.aH;
     T.cF=[0,0,0,0,0]; T.cG=[0,0,0,0,0]; T.cH=[0,0,0,0,0];
     T.br=0; T.bm=0; T.bv=0; T.bw=0; T.cg=0; T.bt=0; T.bA=-2000; T.ba=3; T.bq=0;
@@ -66,7 +66,7 @@
   function loadState(T, s){
     if (!s) return T;
     Object.assign(T, s);
-    T.acc = 0; T.dispPop = T.bt; T.popFrom = T.bt; T.popTo = T.bt; T.popAnimT = 0; T.popAnimDur = 0; T.lastBt = T.bt; T.birds=[]; T.popups=[]; T.atmo=[]; T.atmoSeed=1; T.atmoInit=false; T.paused=false;
+    T.dropQueued = false; T.acc = 0; T.dispPop = T.bt; T.popFrom = T.bt; T.popTo = T.bt; T.popAnimT = 0; T.popAnimDur = 0; T.lastBt = T.bt; T.birds=[]; T.popups=[]; T.atmo=[]; T.atmoSeed=1; T.atmoInit=false; T.paused=false;
     return T;
   }
 
@@ -230,12 +230,17 @@
     T.br = idiv(-(T.cR*T.bv), 10000);
   }
 
+  function doDrop(T){
+    T.dropQueued = false;
+    T.aw[0]=2; T.aD[0]=T.aL; T.ay[0]=0; T.aE=T.cg; T.cl[0]=0; T.cH[0]=0; T.cG[0]=0;
+    RB.audio.sfx('drop');
+  }
   function tryDrop(T){
     if (T.finished || T.paused) return false;
-    if (T.aw[0]===1 && T.aW===T.aX && T.bk!==2){
-      T.aw[0]=2; T.aD[0]=T.aL; T.ay[0]=0; T.aE=T.cg; T.cl[0]=0; T.cH[0]=0; T.cG[0]=0;
-      RB.audio.sfx('drop');
-      return true;
+    if (T.aw[0]===1 && T.bk!==2){
+      if (T.aW===T.aX){ doDrop(T); return true; }
+      // Камера ещё доезжает к башне — запоминаем сброс и выполним его сразу по готовности.
+      if (T.cg - T.cM >= 800){ T.dropQueued = true; return true; }
     }
     return false;
   }
@@ -483,6 +488,7 @@
       sStep(T, dt);
       qSway(T, dt);
       sway(T);
+      if (T.dropQueued && T.aw[0]===1 && T.aW===T.aX && T.bk!==2) doDrop(T);
       if (T.bA>0){
         T.bA = T.bA - dt - idiv((T.bz-1)*dt, 6);
         if (T.bA <= 0) comboEnd(T);
@@ -547,7 +553,7 @@
     // atmo objects spawn based on altitude
     const alt = T.aW - 512;
     const list = [
-      {img:46, alt:-999, y:0.72, sp:10}, {img:69, alt:0, y:0.60, sp:6}, {img:70, alt:600, y:0.52, sp:8},
+      {img:46, alt:-999, y:0.35, sp:10, cloud:true}, {img:69, alt:0, y:0.24, sp:6, cloud:true}, {img:70, alt:600, y:0.29, sp:8, cloud:true},
       {img:45, alt:800, y:0.45, sp:-5}, {img:44, alt:1200, y:0.38, sp:7}, {img:49, alt:1500, y:0.30, sp:22},
       {img:50, alt:2200, y:0.25, sp:-28}, {img:47, alt:2600, y:0.4, sp:14}, {img:54, alt:3600, y:0.22, sp:3},
       {img:58, alt:5200, y:0.18, sp:-2}, {img:61, alt:7000, y:0.15, sp:1}, {img:64, alt:8800, y:0.12, sp:2},
@@ -676,8 +682,20 @@
         if (!img) continue;
         const uiSc = RB.uiScale(V)*1.125; const scale = (o.img>=54)? uiSc*0.85 : uiSc*1.1;
         const dw = img.width*scale, dh = img.height*scale;
-        const x = o.x*W;
-        const y = o.y*H - Math.sin(T.skyTime/5000+o.img)*10;
+        let x, y;
+        if (o.cloud){
+          // Облака живут в небесной полосе над горизонтом и сдвигаются с высотой камеры,
+          // а не прилипают к экрану/земле.
+          const bandTop = 0.05*H, bandH = 0.43*H;
+          const drift = T.skyTime/1000 * (4 + Math.abs(o.sp)) * 0.6 * RB.uiScale(V);
+          const camShift = (T.aW - 512) * (H / BE) * 0.35;
+          y = bandTop + ((((o.y*H + camShift) - bandTop) % bandH) + bandH) % bandH;
+          const span = W + dw + 20*RB.uiScale(V);
+          x = ((((o.x*W + drift) % span) + span) % span) - dw;
+        } else {
+          x = o.x*W;
+          y = o.y*H - Math.sin(T.skyTime/5000+o.img)*10;
+        }
         ctx.globalAlpha = 0.9;
         ctx.drawImage(img, Math.round(x), Math.round(y), Math.round(dw), Math.round(dh));
       }
@@ -862,17 +880,18 @@
         if (i > T.ba) fr = (T.cg - (T.bc||0) < 100 && i <= T.ba + (T.bb||0)) ? (T.bl-1)*2+1 : 8;
         else if (T.ba===1 && Math.floor(T.cg/500)%2===0) fr = 9;
         fr = RB.clamp(fr,0,9);
-        ctx.drawImage(xImg, D(cn+(cn>>1)+14 - fr*11 + 4), D(F0-co - i*12), D(fw), D(xImg.height));
+        ctx.drawImage(xImg, D(cn+(cn>>1)+14 - fr*11 + 4), D(F0-co - i*12), D(xImg.width), D(xImg.height));
       }
       ctx.restore();
     }
     // 2a) быстрый режим: оранжевая иконка крана img20 + высота img15 (3525-3535)
     if (!modeCity){
+      const qx = Math.max(2, cn - 9);
       const oimg = sprites[20];
-      if (oimg) ctx.drawImage(oimg, D(cn-9), D(F0-co-50), D(oimg.width), D(oimg.height));
+      if (oimg) ctx.drawImage(oimg, D(qx), D(F0-co-50), D(oimg.width), D(oimg.height));
       const hImg15 = sprites[15];
       if (hImg15){
-        let hx = cn - 9 + 23, hv = T.bs, d5 = 0;
+        let hx = qx + 23, hv = T.bs, d5 = 0;
         while (hv > 0 || d5 < 3){
           const d = hv % 10; hv = Math.floor(hv/10);
           ctx.save(); ctx.beginPath(); ctx.rect(D(hx-7), D(F0-co-50+37), D(7), D(hImg15.height)); ctx.clip();
@@ -982,6 +1001,19 @@
       ctx.globalAlpha = Math.max(0, 1 - p.t/1200);
       RB.font.draw(ctx, p.text, s.x, s.y, {size:1.2*S, color:p.color, align:'center'});
       ctx.globalAlpha = 1;
+    }
+    // Экранная кнопка сброса блока (нужна на телефоне, где нет ПРОБЕЛА)
+    if (!T.finished){
+      const bw = 120*S, bh = 34*S, bx = W/2 - bw/2, by = H - 46*S;
+      const can = T.aw[0]===1 && T.bk!==2;
+      ctx.fillStyle = can ? 'rgba(245,215,110,0.28)' : 'rgba(70,80,100,0.30)';
+      ctx.fillRect(bx, by, bw, bh);
+      ctx.strokeStyle = can ? '#ffe45c' : '#66758c'; ctx.lineWidth = 2*S;
+      ctx.strokeRect(bx+S, by+S, bw-2*S, bh-2*S);
+      RB.font.draw(ctx, RB.x('drop_btn'), W/2, by+9*S, {size:0.9*S, color: can?'#ffffff':'#9aa9bd', align:'center'});
+      if (!app.dialog && !app.pause && !app.langMenu){
+        app.addHotspot(bx, by, bw, bh, ()=>{ if (!tryDrop(T)) RB.audio.sfx('error'); });
+      }
     }
     ctx.restore();
   }
