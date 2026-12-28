@@ -20,7 +20,7 @@
       ctrl_place:'Пробел / Enter — поставить башню', ctrl_menu:'Esc / M — меню',
       ctrl_click:'Мышь и касание тоже работают', ctrl_touch:'На телефоне: касание по экрану и кнопки на экране',
       drop_btn:'БРОСИТЬ', touch_drop_hint:'Тапните по экрану или нажмите кнопку «БРОСИТЬ», чтобы бросить этаж. Допустимо промахов: %U, после этого строительство будет прекращено. Чем лучше построите, тем больше жителей.',
-      touch_select_hint:'Выберите тип башни на карточках сверху и нажмите кнопку «Строить».', touch_place_hint:'Нажмите «Поставить»', touch_demolish_hint:'Нажмите «Снести», чтобы убрать башню',
+      touch_select_hint:'Выберите тип башни на карточках сверху и нажмите кнопку «Строить».', touch_place_hint:'Нажмите «Поставить»', touch_demolish_hint:'Нажмите «Снести», чтобы убрать башню', touch_place_tutorial:'Выберите клетку и нажмите «Поставить». Старые башни можно заменить, а ненужную — снести.',
       city_title:'Постройка города', quick_title:'Быстрая стройка',
       build:'Строить', place:'Поставить', cannot_place:'Сюда нельзя ставить', demolish:'Снести',
       discard:'Убрать новую башню в зону сноса', back:'Назад', close:'Закрыть', next:'Далее', ok:'ОК',
@@ -38,7 +38,7 @@
       dropped:'Блок сброшен', perfect:'Идеально!', combo_end:'Комбо завершено',
       language:'Язык', sound:'Звук', bank:'Банк', music:'Музыка', credits:'Ремастер на основе оригинальной логики City Bloxx (Nokia/DChoc, 2007)',
       ost_test:'OST Test / Тест музыки', ost_sub:'Sound Test', ost_title:'SOUND TEST', ost_music:'MUSIC', ost_sfx:'SFX',
-      ost_now:'Сейчас играет', ost_play:'PLAY', ost_stop:'STOP', ost_hint:'↑/↓ — выбор · ←/→ — колонка · Enter — играть · Esc — назад',
+      ost_now:'Сейчас играет', ost_play:'PLAY', ost_stop:'STOP', ost_hint:'↑↓ выбор · ←→ колонка · Enter играть · Esc назад',
       ost_stopped:'— остановлено —',
       t80:'Титульный экран', t81:'Стройка башни', t82:'Город', t83:'Фанфара: провал', t84:'Фанфара: успех',
       t85:'Фанфара: приз', t86:'Nokia Feedback', t87:'Nokia Milestone', t88:'Nokia Explosion',
@@ -54,7 +54,7 @@
       ctrl_place:'Space / Enter — place tower', ctrl_menu:'Esc / M — menu',
       ctrl_click:'Mouse and touch also work', ctrl_touch:'On phone: tap the screen and use on-screen buttons',
       drop_btn:'DROP', touch_drop_hint:'Tap the screen or press DROP to release the apartment block. You are allowed %U misses before the construction is canceled. The better you build, the more people will come.',
-      touch_select_hint:'Pick a tower type from the cards above and press Build.', touch_place_hint:'Press Place', touch_demolish_hint:'Press Demolish to remove the tower',
+      touch_select_hint:'Pick a tower type from the cards above and press Build.', touch_place_hint:'Press Place', touch_demolish_hint:'Press Demolish to remove the tower', touch_place_tutorial:'Pick a tile and press Place. Old towers can be replaced; unwanted ones can be demolished.',
       city_title:'Build city', quick_title:'Quick game',
       build:'Build', place:'Place', cannot_place:'Cannot place here', demolish:'Demolish',
       discard:'Discard the new tower in the demolition lot', back:'Back', close:'Close', next:'Next', ok:'OK',
@@ -72,7 +72,7 @@
       dropped:'Block dropped', perfect:'Perfect!', combo_end:'Combo finished',
       language:'Language', sound:'Sound', bank:'Bank', music:'Music', credits:'Remaster based on original City Bloxx logic (Nokia/DChoc, 2007)',
       ost_test:'Sound Test / OST', ost_sub:'Sound Test', ost_title:'SOUND TEST', ost_music:'MUSIC', ost_sfx:'SFX',
-      ost_now:'NOW PLAYING', ost_play:'PLAY', ost_stop:'STOP', ost_hint:'↑/↓ — select · ←/→ — column · Enter — play · Esc — back',
+      ost_now:'NOW PLAYING', ost_play:'PLAY', ost_stop:'STOP', ost_hint:'↑↓ select · ←→ column · Enter play · Esc back',
       ost_stopped:'— stopped —',
       t80:'Title screen', t81:'Tower build', t82:'City', t83:'Fanfare: bad', t84:'Fanfare: mediocre',
       t85:'Fanfare: good', t86:'Nokia Feedback', t87:'Nokia Milestone', t88:'Nokia Explosion',
@@ -159,43 +159,11 @@
   };
   RB.clamp = (v,a,b)=> v<a?a:(v>b?b:v);
   RB.uiScale = function(V){ return Math.max(0.4, Math.min(V.w, V.h) / 360); };
-  // Одомeтр: рисует число оригинальными спрайтами цифр с вертикальным «прокручиванием» при дробном значении
-  RB.drawOdometer = function(ctx, img, valueF, rightX, y, scale, minDigits){
-    if (!img) return rightX;
-    const fw = 7, fh = img.height;
-    const iv = Math.max(1, Math.ceil(Math.max(0, valueF) - 1e-9));
-    const ndig = Math.max(minDigits || 0, String(iv).length);
-    let x = rightX;
-    ctx.save();
-    ctx.imageSmoothingEnabled = false;
-    const step = (fw - 1) * scale;
-    for (let p=0; p<ndig; p++){
-      const div = Math.pow(10, p);
-      let d = Math.floor(valueF / div) % 10; if (d < 0) d += 10;
-      const rem = valueF - Math.floor(valueF / div) * div;
-      const frac = RB.clamp(rem - (div - 1), 0, 1);
-      const sx = Math.round(x - fw * scale);
-      const sy = Math.round(y);
-      ctx.save();
-      ctx.beginPath(); ctx.rect(sx, sy, Math.round(fw * scale), Math.round(fh * scale)); ctx.clip();
-      ctx.drawImage(img, d * fw, 0, fw, fh, sx, Math.round(sy - frac * fh * scale), Math.round(fw * scale), Math.round(fh * scale));
-      if (frac > 0.001){
-        const d2 = (d + 1) % 10;
-        ctx.drawImage(img, d2 * fw, 0, fw, fh, sx, Math.round(sy + (1 - frac) * fh * scale), Math.round(fw * scale), Math.round(fh * scale));
-      }
-      ctx.restore();
-      x -= step;
-    }
-    ctx.restore();
-    return x;
-  };
-  RB.lerp = (a,b,t)=> a+(b-a)*t;
   RB.lerpHex = (h1,h2,t)=>{
     const p=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
     const a=p(h1),b=p(h2);
     return 'rgb('+Math.round(a[0]+(b[0]-a[0])*t)+','+Math.round(a[1]+(b[1]-a[1])*t)+','+Math.round(a[2]+(b[2]-a[2])*t)+')';
   };
-  RB.fmt = n => String(Math.max(0,Math.round(n)));
   // ===== Классический HUD города — порт k.a(Graphics) (k.java:685-800) =====
   RB.JC = v => '#' + ((v & 0xFFFFFF) >>> 0).toString(16).padStart(6, '0');
   RB.BAR_B = [-8556946, -1318431, -3351282, -5399421, -11456464, -14475756, -14475756, -14475756, -14475756, -14475756, -14475756, -14475756, -14475756, -14475756, -11456464, -1318431, -8556946, -15463412];
@@ -304,7 +272,7 @@
     ctx.fillStyle = RB.JC(n7); ctx.fillRect(n10 + 1, 9, 28, 10);
     ctx.fillStyle = RB.JC(n6); ctx.fillRect(n10, 21, 30, 12);
     ctx.fillStyle = RB.JC(n7); ctx.fillRect(n10 + 1, 22, 28, 10);
-    if (st.f === 1 && !st.placing){
+    if (st.f === 1 && st.placing){
       const C = RB.CMP_C, Wl = RB.clamp(st.W, 1, 4);
       ctx.fillStyle = RB.JC(C[4 + Wl - 1]); ctx.fillRect(n10 + 1, 9, 7, 10);
       ctx.fillStyle = RB.JC(C[Wl - 1]);     ctx.fillRect(n10 + 1, 9, 6, 9);

@@ -261,7 +261,6 @@
     T.bb = n; T.ba -= n; T.bc = T.cg;
     if (T.ba === 0 && !T.cheat){
       T.bk = 2;
-      RB.audio.playJingle(88, {gain:0.8, duck:false});
     } else {
       RB.audio.sfx('error');
     }
@@ -298,7 +297,7 @@
       T.aC[n4] = 50;
       T.aB[n4] = n5*400;
       T.aw[n4] = 7;
-      T.cl[n4] = (n4===1)?0:((n4===2)?250:((n4===3)?550:1000));
+      T.cl[n4] = [0,150,350,550,750][Math.min(4,n4)];
       T.cH[n4] = (1 - rnd(2)*2)*60;
       T.cG[n4] = 0;
       n4++;
@@ -591,13 +590,6 @@
     const f = 1/Math.tan(FOV/2);
     return {x:T.aV, y:T.aW, z:CAMZ, fovY:FOV, w:V.w, h:V.h, cx:V.w/2, cy, fovTan:Math.tan(FOV/2)};
   }
-  function project(T, cam, x, y, z){
-    const d = cam.z - (z||0);
-    const f = 1/Math.tan(FOV/2);
-    const nx = (x-cam.x)*f/((cam.w/cam.h)*d);
-    const ny = (y-cam.y)*f/d;
-    return { x: cam.cx + nx*cam.w/2, y: cam.cy - ny*cam.h/2, d };
-  }
   // fast projection for z=0 with fixed visible height:
   function proj2(T, V, x, y){
     const scale = V.h / BE; // world->logical px
@@ -618,7 +610,6 @@
   }
   function renderBackground(T, ctx, V, app){
     const W=V.w, H=V.h;
-    const cam = camera(T, V);
     // sky palette: cycle slowly + altitude space transition
     const cycle = (T.skyTime/1000/55 + T.aW/9000) % 4;
     const idx = Math.floor(cycle) % 4;
@@ -707,9 +698,12 @@
     if (gy < H + 80 && gy > -120){
       const sc = RB.uiScale(V)*1.125*1.05;
       const tileA = app.assets.sprites[33], tileB = app.assets.sprites[34], tileC = app.assets.sprites[35], tree = app.assets.sprites[36];
-      // fill below horizon
-      ctx.fillStyle = '#12608a'; ctx.fillRect(0, gy, W, H-gy);
-      ctx.fillStyle = '#0c3f60'; ctx.fillRect(0, gy+Math.round(4*sc), W, 2);
+      // земля под забором: как в оригинале House.i() — 2px #463C14 + остаток #1E190F
+      const groundY = Math.round(gy + 4);
+      if (groundY < H){
+        ctx.fillStyle = '#463C14'; ctx.fillRect(0, groundY, W, 2);
+        ctx.fillStyle = '#1E190F'; ctx.fillRect(0, groundY + 2, W, H - groundY - 2);
+      }
       if (tileA && tileB && tileC){
         const cx = Math.round(base.x);
         const twA = Math.round(tileA.width*sc), thA = Math.round(tileA.height*sc);
@@ -740,7 +734,6 @@
   }
 
   function renderCrane2D(T, ctx, V, app){
-    const cam = camera(T,V);
     const mast = proj2(T, V, 0, T.aJ);
     const hook = proj2(T, V, T.aK, T.aL + 528);
     ctx.save();
@@ -778,8 +771,9 @@
     for (let i=0;i<5;i++){
       if (T.aw[i]!==4 && T.aw[i]!==0){
         let code = T.ax[i];
-        // в оригинале: при стадии крыши (bk==1, не 2) висящий блок принудительно рисуется мешем крыши (ax[0]=888)
+        // House.java выставляет перед рендером: bk==1 -> ax[0]=888 (крыша), bk==4 -> ax[0]=999 (цоколь с дверью)
         if (T.bk===1 && i===0 && T.aw[0]!==4) code = 888;
+        if (T.bk===4 && i===0) code = 999;
         addBlock(T.az[i], T.aA[i], 0, code, T.cG[i]);
       }
     }
@@ -790,23 +784,6 @@
   }
 
   // ---------- HUD & overlay ----------
-  function drawSpriteDigits(ctx, img, str, rightX, y, opts){
-    // оригинальные спрайты цифр: кадр 7px шириной
-    opts = opts || {};
-    const sc = opts.scale || 2;
-    const frameH = img.height;
-    const frameW = 7;
-    let x = rightX;
-    for (let i=str.length-1;i>=0;i--){
-      let ch = str[i];
-      let idx = (ch>='0'&&ch<='9')? (ch.charCodeAt(0)-48) : (ch==='-'?10:null);
-      if (idx===null) continue;
-      ctx.imageSmoothingEnabled=false;
-      ctx.drawImage(img, idx*frameW, 0, frameW, frameH, Math.round(x-frameW*sc), Math.round(y), Math.round(frameW*sc), Math.round(frameH*sc));
-      x -= (frameW-1)*sc;
-    }
-    return x;
-  }
   function drawPanel(ctx, x,y,w,h, opts){
     opts=opts||{};
     ctx.fillStyle = opts.bg || 'rgba(10,20,38,0.72)';
@@ -822,7 +799,6 @@
   function renderOverlay(T, ctx, V, app){
     const W=V.w, H=V.h;
     const S = RB.uiScale(V); // масштаб логических единиц (360 = высота)
-    const portrait = W < H * 0.95;
     const sprites = app.assets.sprites;
     ctx.save();
     // weather particles
@@ -870,6 +846,44 @@
     const co = Math.floor(F0/15);                 // House.co = F/15
     const cn = Math.max(8, Math.floor(E0/20));    // House.cn = E/20
     const modeCity = T.mode === 'city' || T.mode === 'place';
+    // 0) искры вокруг верхнего блока после идеальной установки (House.h, 600мс)
+    if (T.bs > 0 && T.cg - (T.ch||0) < 600){
+      const n = T.cg - T.ch;
+      const topIdx = Math.min(4, Math.max(0, T.by||0));
+      const n5 = E0/2 + Math.floor(32*(T.bi[topIdx]-T.aV)/256);
+      const n6 = F0/2 - Math.floor(32*(T.bj[topIdx]-T.aW)/256);
+      let n2 = 48, n3 = 32, n4 = 0;
+      if (n < 30){
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(D(n5-1), D(n6-1), Math.max(1,D(2)), Math.max(1,D(2)));
+      } else if (n < 200){
+        ctx.fillStyle = 'rgb(255,'+(255-(n>>2))+',0)';
+        const n7 = Math.max(2, 6 - Math.floor(n*6/200));
+        ctx.fillRect(D(n5 - Math.floor(n7/2)), D(n6 + Math.floor((32-n7)/2)), Math.max(1,D(n7)), Math.max(1,D(n7)));
+        n2 = 16 + Math.floor(n*32/200);
+        n3 = 16 + Math.floor(n*32/400);
+        ctx.strokeStyle = 'rgb(255,'+(255-(n>>2))+',0)'; ctx.lineWidth = Math.max(1, D(1));
+        ctx.beginPath();
+        ctx.moveTo(D(n5+16), D(n6+16)); ctx.lineTo(D(n5+n2), D(n6+n3));
+        ctx.moveTo(D(n5-16), D(n6+16)); ctx.lineTo(D(n5-n2), D(n6+n3));
+        ctx.moveTo(D(n5-16), D(n6-16)); ctx.lineTo(D(n5-n2), D(n6-n3));
+        ctx.stroke();
+      } else {
+        n4 = Math.floor(n/50) % 3;
+      }
+      const ai = sprites[37];
+      if (ai && ai.width >= 39){
+        // кадр ai: 3 кадра по 13px
+        const drawFrame = (sx, sy)=>{
+          ctx.save(); ctx.beginPath(); ctx.rect(D(sx), D(sy), D(13), D(13)); ctx.clip();
+          ctx.drawImage(ai, n4*13, 0, 13, ai.height, D(sx), D(sy), D(13), D(ai.height));
+          ctx.restore();
+        };
+        drawFrame(n5+n2-6, n6+n3-6);
+        drawFrame(n5-n2-6, n6+n3-6);
+        drawFrame(n5-n2-6, n6-n2-6);
+      }
+    }
     // 1) колонка попыток X=img19 (10 кадров 11x12), вертикально у крана (3480-3500)
     const xImg = sprites[19];
     if (xImg){
@@ -920,7 +934,9 @@
           px -= 6; d6++;
         }
       }
-      // бейдж img14 над стопкой-указателем; кадр 4 мигает при bk==1 (3505-3510)
+    }
+    // 2c) индикатор высоты города: бейдж img14 + стопка-указатель (House.java:3505-3535)
+    if (modeCity){
       const badge = sprites[14];
       if (badge){
         let n3 = T.bl - 1;
@@ -929,7 +945,6 @@
         ctx.drawImage(badge, D(cn-3-n3*20), D(F0-co-21-3*T.bg), D(badge.width), D(badge.height));
         ctx.restore();
       }
-      // стопка-указатель: полоска 14x3 на каждый построенный этаж (3512-3516)
       const stack = sprites[18];
       if (stack){
         const segs = Math.min(T.bs, T.bg - 1);
@@ -941,6 +956,23 @@
         ctx.save(); ctx.beginPath(); ctx.rect(D(cn-1), D(F0-co-2), D(14), D(2)); ctx.clip();
         ctx.drawImage(stack, D(cn+1), D(F0-co-2-29), D(stack.width), D(stack.height));
         ctx.restore();
+        // рамка шкалы и тёмная незаполненная часть (House.java:3521-3535)
+        const yTop = F0 - co - 2 - 3*(T.bg - 1), yBot = F0 - co - 2;
+        ctx.fillStyle = RB.JC(4725760);
+        ctx.fillRect(D(cn-1), D(yTop), Math.max(1, D(1)), D(yBot - yTop));
+        ctx.fillRect(D(cn+14), D(yTop), Math.max(1, D(1)), D(yBot - yTop));
+        ctx.fillStyle = RB.JC(16776960);
+        ctx.fillRect(D(cn), D(yTop), Math.max(1, D(1)), D(yBot - yTop));
+        ctx.fillRect(D(cn+13), D(yTop), Math.max(1, D(1)), D(yBot - yTop));
+        const darkH = 3*(T.bg - T.bs - 1);
+        if (darkH > 0){
+          ctx.fillStyle = RB.JC(2301460);
+          ctx.fillRect(D(cn+1), D(yTop), D(12), D(darkH));
+        }
+        if (T.cg - T.dD < 100 && T.bk !== 2){
+          ctx.fillStyle = RB.JC(16776960);
+          ctx.fillRect(D(cn+1), D(F0 - co - 2 - 3*T.bs), D(12), D(3));
+        }
       }
     }
     // 3) комбо-бар сверху по центру (3561-3568): рамки чёрная+жёлтая, заливка жёлтая/белая
@@ -960,10 +992,14 @@
         ctx.drawImage(star, D(cx0-11-fr*22), D(co-7), D(star.width), D(star.height));
         ctx.restore();
       }
-      // цифры комбо справа от бара: img16, 1-2 разряда (3586-3596)
-      if (T.bz > 0){
+      // «×» + цифры комбо справа от бара: img16 (House.java:3568-3582)
+      if (T.bz > 1){
         const dImg = sprites[16];
         if (dImg){
+          const xGlyphX = E0/2 + E0/4 + 5;
+          ctx.save(); ctx.beginPath(); ctx.rect(D(xGlyphX), D(co-2), D(7), D(12)); ctx.clip();
+          ctx.drawImage(dImg, D(xGlyphX-91), D(co-2), D(dImg.width), D(dImg.height));
+          ctx.restore();
           const nd = T.bz > 9 ? 2 : 1;
           let dxx = E0/2 + E0/4 + 10 + 2 + nd*7, dval = T.bz, dd = 0;
           while (dval > 0 || dd < nd){
@@ -974,6 +1010,22 @@
             dxx -= 6; dd++;
           }
         }
+      }
+    } else if (T.bB !== 0 && T.bA > -2000 && Math.floor(-T.bA/100) % 2 === 0){
+      // после завершения комбо: мигающие цифры bB с '+' (House.java:3585-3595)
+      const dImg = sprites[16];
+      if (dImg){
+        let dxx = E0/2 + 14 + 1, dval = Math.abs(Math.floor(T.bB)), dd = 0;
+        while (dval > 0 || dd < 3){
+          const d = dval % 10; dval = Math.floor(dval/10);
+          ctx.save(); ctx.beginPath(); ctx.rect(D(dxx-7), D(co), D(7), D(dImg.height)); ctx.clip();
+          ctx.drawImage(dImg, D(dxx-7-d*7), D(co), D(dImg.width), D(dImg.height));
+          ctx.restore();
+          dxx -= 6; dd++;
+        }
+        ctx.save(); ctx.beginPath(); ctx.rect(D(dxx-7), D(co), D(7), D(dImg.height)); ctx.clip();
+        ctx.drawImage(dImg, D(dxx-7-70), D(co), D(dImg.width), D(dImg.height));
+        ctx.restore();
       }
     }
     // target rings around active/top blocks when combo active
@@ -1002,8 +1054,8 @@
       RB.font.draw(ctx, p.text, s.x, s.y, {size:1.2*S, color:p.color, align:'center'});
       ctx.globalAlpha = 1;
     }
-    // Экранная кнопка сброса блока (нужна на телефоне, где нет ПРОБЕЛА)
-    if (!T.finished){
+    // Экранная кнопка сброса блока (нужна на телефоне, где нет ПРОБЕЛА; на десктопе скрыта)
+    if (!T.finished && RB.isTouch()){
       const bw = 120*S, bh = 34*S, bx = W/2 - bw/2, by = H - 46*S;
       const can = T.aw[0]===1 && T.bk!==2;
       ctx.fillStyle = can ? 'rgba(245,215,110,0.28)' : 'rgba(70,80,100,0.30)';
@@ -1019,7 +1071,7 @@
   }
 
   RB.Tower = {
-    defaults, init, saveState, loadState, step, tryDrop, camera, project, proj2,
+    defaults, init, saveState, loadState, step, tryDrop, camera, proj2,
     renderBackground, renderCrane2D, renderOverlay, glItems,
     get BE(){return BE;}, FOV, CAMZ, TARGETS, ROOF_MIN
   };
