@@ -288,7 +288,7 @@
       const content = [
         RB.x('city_help'), '', RB.x('quick_help'), '',
         RB.x('controls_title')+':', RB.x('ctrl_move'), RB.x('ctrl_drop'), RB.x('ctrl_place'), RB.x('ctrl_menu'), RB.x('ctrl_click'), RB.x('ctrl_touch'), '',
-        RB.t(3,[keyName()]), '', RB.t(2,[RB.keyName()])
+        RB.t(3,[RB.keyName()]), '', RB.t(2,[RB.keyName()])
       ].join('\n');
       const wrapW = pw-40*S, size=0.86*S;
       const m = RB.font.measure(content, size, wrapW);
@@ -466,14 +466,14 @@
       const W=V.w,H=V.h,S=RB.uiScale(V);
       const bw=32*S, bh=24*S;
       if (this.screen==='city'){
-        // кнопка паузы вписана в классический бар: на широких экранах — в зазор между
-        // одометром и боксами сравнения; на узких — в правый угол белой нижней строки
+        // кнопка паузы вписана в классический бар: на широких экранах — по центру
+        // (чуть выше середины бара); на узких — в правый угол белой нижней строки
         const K=Math.min((H/S)/320, W/(240*S)), KS=K*S, E0=W/KS;
         const gapStart=190*KS, gapEnd=(E0-64)*KS;
         let inBar = (gapEnd-gapStart) > bw+12*S;
         var bx, by;
         if (inBar){
-          bx = gapEnd - bw - 2*S; by = (58*K*S - bh)/2;
+          bx = (W - bw)/2; by = Math.max(2*S, (58*K*S - bh)/2 - 4*S);
           ctx.fillStyle='#AD9C83'; ctx.fillRect(bx,by,bw,bh);
           ctx.strokeStyle='#140C0C'; ctx.lineWidth=Math.max(1,1.5*S);
           ctx.strokeRect(bx+0.5,by+0.5,bw-1,bh-1);

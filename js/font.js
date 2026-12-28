@@ -23,11 +23,14 @@
     const bold = (weight === 'bold' || weight === '700' || weight === 700);
     return (bold ? '400 ' : '400 ') + px + 'px ' + (bold ? FONT_STACK_BOLD : FONT_STACK);
   }
-  function wrapLines(text, px, wrapW){
-    const key = String(text) + '|' + px + '|' + (wrapW ? Math.floor(wrapW) : 0);
+  function wrapLines(text, px, wrapW, weight){
+    // Измеряем тем же начертанием, которым потом рисуем: иначе SemiBold
+    // вылезает за расчётную ширину и текст обрезается по краям.
+    const bold = weight !== 'regular';
+    const key = String(text) + '|' + px + '|' + (wrapW ? Math.floor(wrapW) : 0) + '|' + (bold ? 'b' : 'r');
     let hit = cache.get(key);
     if (hit) return hit;
-    measCtx.font = fontStr(px);
+    measCtx.font = fontStr(px, bold ? 'bold' : 'regular');
     const lines = [];
     for (const para of String(text).split('\n')){
       if (!wrapW || measCtx.measureText(para).width <= wrapW){
@@ -56,12 +59,12 @@
   }
   const FONT = {
     pxFor,
-    wrapText(text, size, wrapW){
-      return wrapLines(text, pxFor(size), wrapW).lines;
+    wrapText(text, size, wrapW, weight){
+      return wrapLines(text, pxFor(size), wrapW, weight).lines;
     },
-    measure(text, size, wrapW){
+    measure(text, size, wrapW, weight){
       const px = pxFor(size);
-      const info = wrapLines(text, px, wrapW);
+      const info = wrapLines(text, px, wrapW, weight);
       const lineH = Math.max(1, Math.round(px * 1.28));
       return { w: Math.ceil(info.w), h: info.lines.length * lineH, lines: info.lines.length, lineH };
     },
@@ -73,7 +76,7 @@
       const align = opts.align || 'left';
       const wrapW = opts.wrapW || 0;
       const weight = opts.weight || 'bold';
-      const info = wrapLines(text, px, wrapW);
+      const info = wrapLines(text, px, wrapW, weight);
       const lineH = Math.max(1, Math.round(px * 1.28));
       const h = info.lines.length * lineH;
       let top = y;
