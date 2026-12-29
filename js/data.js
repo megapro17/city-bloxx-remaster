@@ -36,7 +36,10 @@
       loading:'Загрузка...', click_to_start:'Нажмите, чтобы начать', trophy_roof:'Призовая крыша',
       normal_roof:'Крыша', no_roof:'Без крыши', roof_bonus:'Бонус крыши', retries:'Попытки',
       dropped:'Блок сброшен', perfect:'Идеально!', combo_end:'Комбо завершено',
-      language:'Язык', sound:'Звук', bank:'Банк', music:'Музыка', credits:'Ремастер на основе оригинальной логики City Bloxx (Nokia/DChoc, 2007)',
+      language:'Язык', language_short:'Язык', sound:'Звук', sound_on_short:'Звук +', sound_off_short:'Звук −',
+      fullscreen_short:'Экран', bank:'Банк', music:'Музыка', credits:'Ремастер на основе оригинальной логики City Bloxx (Nokia/DChoc, 2007)',
+      easy:'Лёгкий режим', easy_short:'Лёгкий', easy_badge:'EASY', on:'вкл', off:'выкл',
+      exit_title:'Выход', exit_msg:'Игра сохранена. Можно закрыть вкладку.',
       ost_test:'OST Test / Тест музыки', ost_sub:'Sound Test', ost_title:'SOUND TEST', ost_music:'MUSIC', ost_sfx:'SFX',
       ost_now:'Сейчас играет', ost_play:'PLAY', ost_stop:'STOP', ost_hint:'↑↓ выбор · ←→ колонка · Enter играть · Esc назад',
       ost_stopped:'— остановлено —',
@@ -70,7 +73,10 @@
       loading:'Loading...', click_to_start:'Click to start', trophy_roof:'Trophy roof',
       normal_roof:'Roof', no_roof:'No roof', roof_bonus:'Roof bonus', retries:'Retries',
       dropped:'Block dropped', perfect:'Perfect!', combo_end:'Combo finished',
-      language:'Language', sound:'Sound', bank:'Bank', music:'Music', credits:'Remaster based on original City Bloxx logic (Nokia/DChoc, 2007)',
+      language:'Language', language_short:'Lang', sound:'Sound', sound_on_short:'Sound +', sound_off_short:'Sound −',
+      fullscreen_short:'Screen', bank:'Bank', music:'Music', credits:'Remaster based on original City Bloxx logic (Nokia/DChoc, 2007)',
+      easy:'Easy mode', easy_short:'Easy', easy_badge:'EASY', on:'on', off:'off',
+      exit_title:'Exit', exit_msg:'Game saved. You can close this tab.',
       ost_test:'Sound Test / OST', ost_sub:'Sound Test', ost_title:'SOUND TEST', ost_music:'MUSIC', ost_sfx:'SFX',
       ost_now:'NOW PLAYING', ost_play:'PLAY', ost_stop:'STOP', ost_hint:'↑↓ select · ←→ column · Enter play · Esc back',
       ost_stopped:'— stopped —',
@@ -259,9 +265,11 @@
     let dImg = sp[16];
     if (blink && blink.red && t === 0 && s >= 0 && (s % 400) < 200) dImg = sp[17] || sp[16];
     RB.drawClassicDigits(ctx, dImg, '' + Math.max(0, st.pop | 0), 167, 16, 7, 14, 5, t);
-    // 8) боксы сравнения (справа): tan в размещении, цветные чипы уровней при сравнении
+    // 8) боксы сравнения (справа): как k.java:799-837 — tan вне активного размещения
+    // (f==0 || y>=0 || l), а также для пустой клетки под курсором.
     let n6 = -1907998, n7 = -15922164, n8 = -28;
-    if (st.placing){ n6 = -3686478; n7 = -5399421; n8 -= 28; }
+    const overviewTan = !st.placing;
+    if (overviewTan){ n6 = -3686478; n7 = -5399421; n8 -= 28; }
     let n10 = E - 60;
     if (M){
       ctx.save(); ctx.beginPath(); ctx.rect(n10, 12, 14, M.height); ctx.clip();
@@ -270,8 +278,10 @@
     n10 += 20;
     ctx.fillStyle = RB.JC(n6); ctx.fillRect(n10, 8, 30, 12);
     ctx.fillStyle = RB.JC(n7); ctx.fillRect(n10 + 1, 9, 28, 10);
-    ctx.fillStyle = RB.JC(n6); ctx.fillRect(n10, 21, 30, 12);
-    ctx.fillStyle = RB.JC(n7); ctx.fillRect(n10 + 1, 22, 28, 10);
+    let n6b = n6, n7b = n7;
+    if (!st.oldLevel){ n6b = -3686478; n7b = -5399421; }
+    ctx.fillStyle = RB.JC(n6b); ctx.fillRect(n10, 21, 30, 12);
+    ctx.fillStyle = RB.JC(n7b); ctx.fillRect(n10 + 1, 22, 28, 10);
     if (st.f === 1 && st.placing){
       const C = RB.CMP_C, Wl = RB.clamp(st.W, 1, 4);
       ctx.fillStyle = RB.JC(C[4 + Wl - 1]); ctx.fillRect(n10 + 1, 9, 7, 10);

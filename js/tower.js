@@ -10,10 +10,17 @@
   const trigJ = d => Math.round(Math.sin(d*Math.PI/180)*32768);
   const trigK = d => Math.round(-Math.cos(d*Math.PI/180)*32768);
   const rnd = n => Math.abs(Math.floor(Math.random()*n)) % n;
+  // Тихий режим для read-only предсказания (previewDrop): не проигрываем SFX и не трогаем игру.
+  let simQuiet = false;
+  function playSfx(n){ if (!simQuiet) RB.audio.sfx(n); }
 
+  function defaultWeather(){
+    return {type:0, phase:0, elapsed:0, dark:0, darkMax:0, target:0, ramp:0, peak:0, down:0,
+      flash:0, rainWill:false, snowWill:false, rainDone:false, snowDone:false};
+  }
   function defaults(){
     return {
-      mode:'city', bl:1, bD:false, bg:10, cheat:false,
+      mode:'city', bl:1, bD:false, bg:10, cheat:false, easy:false,
       cg:0, acc:0, cL:0,
       bs:0, aF:new Array(20).fill(0), bx:0, by:0,
       bi:[0,0,0,0,0], bj:[0,0,0,0,0], bh:[0,0,0,0,0], cF:[0,0,0,0,0],
@@ -29,7 +36,7 @@
       finished:false, resultShown:false, paused:false,
       dispPop:0, popFrom:0, popTo:0, popAnimT:0, popAnimDur:0, lastBt:0,
       birds:[], popups:[], atmo:[], atmoSeed:1, rain:[], snow:[],
-      skyTime:0, weather:{type:0, phase:0, t:0, dur:0, dark:0, target:0, transition:0},
+      skyTime:0, weather:defaultWeather(),
       tutorialPerfectShown:false
     };
   }
@@ -39,6 +46,7 @@
     T.bl = opts.bl || (T.mode==='quick'?4:1);
     T.bD = !!opts.bD;
     T.cheat = !!opts.cheat;
+    T.easy = !!opts.easy;
     T.bg = T.mode==='city' ? TARGETS[T.bl-1] : 40;
     // J()
     T.aw = [1,0,0,0,0]; T.ax=[0,0,0,0,0]; T.ay=[0,0,0,0,0]; T.az=[0,0,0,0,0];
@@ -46,13 +54,17 @@
     T.cg = 0; T.bj[0] = -256; T.aF = new Array(20).fill(0); T.bs=0;
     T.bo=0; T.bp=0; T.bn=0; T.aI=0; T.aJ=2432;
     T.bh=[0,0,0,0,0]; T.bi=[0,0,0,0,0]; T.bj=[0,0,0,0,0];
-    T.aK=0; T.aV=0; T.aW=2432; T.aw[0]=1; T.aH=1664; T.aX=512; T.aY=0; T.dropQueued=false;
+    T.aK=0; T.aV=0; T.aW=2432; T.aw[0]=1; T.aH=1664; T.aX=512; T.aY=T.cg+3000; T.dropQueued=false;
     T.aA[0]=T.aJ-T.aH; T.aL=T.aJ-T.aH;
     T.cF=[0,0,0,0,0]; T.cG=[0,0,0,0,0]; T.cH=[0,0,0,0,0];
     T.br=0; T.bm=0; T.bv=0; T.bw=0; T.cg=0; T.bt=0; T.bA=-2000; T.ba=3; T.bq=0;
     T.dC=1; T.aP=2000; T.cO=aS[T.bl]; T.cP=128; T.cQ=64; T.cN=0;
     T.ch=-600; T.cp=-1; T.dD=-100; T.dH=0; T.bB=0; T.bk=4; T.bC=0; T.cM=-800;
     T.aw[0]=1; T.aK=0; T.aL=T.aJ-T.aH; T.aA[0]=T.aL;
+    // Один бросок погоды на всю башню (оригинал House.J(): cT=204/1024 rain, cU=307/1024 snow).
+    T.weather = defaultWeather();
+    T.weather.rainWill = Math.random() * 1024 < 204.8;
+    T.weather.snowWill = Math.random() * 1024 < 307.2;
     return T;
   }
   function saveState(T){
@@ -66,7 +78,11 @@
   function loadState(T, s){
     if (!s) return T;
     Object.assign(T, s);
-    T.dropQueued = false; T.acc = 0; T.dispPop = T.bt; T.popFrom = T.bt; T.popTo = T.bt; T.popAnimT = 0; T.popAnimDur = 0; T.lastBt = T.bt; T.birds=[]; T.popups=[]; T.atmo=[]; T.atmoSeed=1; T.atmoInit=false; T.paused=false;
+    T.dropQueued = false; T.acc = 0; T.dispPop = T.bt; T.popFrom = T.bt; T.popTo = T.bt; T.popAnimT = 0; T.popAnimDur = 0; T.lastBt = T.bt; T.birds=[]; T.popups=[]; T.atmo=[]; T.atmoSeed=1; T.atmoInit=false; T.rain=[]; T.snow=[];
+    T.easy = !!T.easy;
+    T.weather = Object.assign(defaultWeather(), T.weather || {});
+    if (T.weather.phase > 0 && !T.weather.rainDone && !T.weather.snowDone){ /* active weather restored */ }
+    T.paused=false;
     return T;
   }
 
@@ -230,10 +246,10 @@
     T.br = idiv(-(T.cR*T.bv), 10000);
   }
 
-  function doDrop(T){
+  function doDrop(T, silent){
     T.dropQueued = false;
     T.aw[0]=2; T.aD[0]=T.aL; T.ay[0]=0; T.aE=T.cg; T.cl[0]=0; T.cH[0]=0; T.cG[0]=0;
-    RB.audio.sfx('drop');
+    if (!silent) playSfx('drop');
   }
   function tryDrop(T){
     if (T.finished || T.paused) return false;
@@ -262,7 +278,7 @@
     if (T.ba === 0 && !T.cheat){
       T.bk = 2;
     } else {
-      RB.audio.sfx('error');
+      playSfx('error');
     }
   }
   function detachBlocks(T, dir, count){
@@ -312,14 +328,17 @@
     }
     if (e===-1) return false;
     T.aE = T.cg;
-    const n = T.az[0] - T.bi[e];
+    let n = T.az[0] - T.bi[e];
+    // Лёгкий режим: широкое окно perfect (±90 вместо ±25) и снап смещения к центру.
+    // Обычный режим не затрагивается (T.easy=false).
+    if (T.easy && Math.abs(n) < 90) n = 0;
     const abs = Math.abs(n);
     if (T.bs===0){
       T.dD=T.cg; T.cM=T.cg;
       T.aw[0]=4; T.ax[0]=0; T.bo=n; T.bn=n; T.bm=n;
       T.aF[0] = 0;
       zBlock(T, 1);
-      RB.audio.sfx('land');
+      playSfx('land');
       spawnBirds(T, 2, 1);
       return true;
     }
@@ -343,12 +362,12 @@
         cEffect(T, 4, oldBs+1);
         T.ch=T.cg;
         if (!T.tutorialPerfectShown){ T.tutorialPerfectShown=true; T.wantComboTutorial=true; }
-        RB.audio.sfx('perfect');
+        playSfx('perfect');
       } else {
         T.aF[oldBs%20]=n;
         const q = (abs<50)?3:((abs<80)?2:1);
         cEffect(T, q, oldBs+1);
-        RB.audio.sfx(abs<80?'combo':'land');
+        playSfx(abs<80?'combo':'land');
       }
       for (let i=1;i<5;i++) T.cF[i-1]=T.cF[i];
       T.cF[e]=idiv(n,4);
@@ -498,57 +517,77 @@
   function triggerFinish(T){
     if (T.finished) return;
     T.finished = true; T.resultShown = true;
-    if (T.mode==='city'){
-      if (T.bq===0) RB.audio.playJingle(83);
-      else if (T.bq===2) RB.audio.playJingle(85);
-      else RB.audio.playJingle(84);
-    } else {
-      RB.audio.playJingle(84);
-    }
     const app = RB.app;
+    let jingle = 84;
+    if (T.mode==='city'){
+      jingle = (T.bq===0) ? 83 : ((T.bq===2) ? 85 : 84);
+    } else {
+      // В оригинале House.a(boolean) выставляет bf при новом рекорде и играет 85 в quick;
+      // в отличие от липкого bf оригинала, считаем рекорд именно этого забега.
+      const rec = T.easy ? (app && app.save.recordsEasy) : (app && app.save.records);
+      const isNew = !T.cheat && rec && (T.bt > (rec.bestPop||0) || T.bs > (rec.bestHeight||0));
+      jingle = isNew ? 85 : 84;
+    }
+    // Оригинал перед джинглом останавливает фоновую музыку (House.b.a() stopAll).
+    RB.audio.stopMusic();
+    RB.audio.playJingle(jingle);
     if (app && app.onTowerFinished) app.onTowerFinished(T);
   }
 
-  function updateWeather(T, dt){
+  function startWeather(T, type){
     const w = T.weather;
-    if (w.type===0){
-      w.t -= dt;
-      if (w.t <= 0){
-        // roll weather: rain 20%, snow 30%, else clear wait
-        const r = Math.random();
-        if (r < 0.20){ w.type=1; w.dur=60000; w.phase=1; w.t=2000; w.target=0.55; }
-        else if (r < 0.50){ w.type=2; w.dur=50000; w.phase=1; w.t=2500; w.target=0.78; }
-        else { w.t = 12000 + Math.random()*12000; }
-      }
-    } else if (w.phase===1){
-      w.t -= dt;
-      w.dark += ((1-w.target) * dt/2200);
-      if (w.dark > 1-w.target) w.dark = 1-w.target;
-      if (w.t <= 0){ w.phase=2; w.t=w.dur; }
-    } else if (w.phase===2){
-      w.t -= dt;
-      if (w.t <= 0){ w.phase=3; w.t=2000; }
-    } else if (w.phase===3){
-      w.t -= dt;
-      w.dark -= ((1-w.target) * dt/2000);
-      if (w.dark < 0) w.dark = 0;
-      if (w.t <= 0){ w.type=0; w.dark=0; w.t=12000+Math.random()*12000; }
-    }
-    // particles
-    const speed = 1 + T.aW/3000;
-    if (w.type===1 && w.phase!==3){
-      while (T.rain.length < 90){
-        T.rain.push({x:Math.random()*1600-400, y:Math.random()*900-200, vx:-220-80*Math.random(), vy:520+220*Math.random(), len:14+Math.random()*10});
-      }
-      for (const p of T.rain){ p.x += p.vx*dt/1000*speed; p.y += p.vy*dt/1000*speed; if (p.y > 520 || p.x < -500){ p.x = Math.random()*1700-350; p.y = -300-Math.random()*200; } }
-    } else if (w.type===2 && w.phase!==3){
-      while (T.snow.length < 80){
-        T.snow.push({x:Math.random()*1600-400, y:Math.random()*900-200, vy:55+60*Math.random(), ph:Math.random()*6.28, r:1+Math.floor(Math.random()*2)});
-      }
-      for (const p of T.snow){ p.y += p.vy*dt/1000*speed; p.x += Math.sin(p.ph + T.skyTime/700)*18*dt/1000; if (p.y > 520){ p.y=-250-Math.random()*200; p.x=Math.random()*1600-400; } }
+    w.type = type; w.phase = 1; w.elapsed = 0; w.dark = 0; w.flash = 0;
+    // Длительности фаз из cV: rain {20000±2000, 20000±5000, 20000±2000}, ramp 20000;
+    // snow {10000±2000, 30000±5000, 10000±2000}, ramp 10000.
+    if (type === 1){
+      w.ramp = 20000; w.peak = 20000 + Math.random() * 5000; w.down = 20000; w.darkMax = 1 - 409/1024; w.rainDone = true;
     } else {
-      if (w.type===0){ T.rain.length=0; T.snow.length=0; }
+      w.ramp = 10000; w.peak = 30000 + Math.random() * 5000; w.down = 10000; w.darkMax = 1 - 819/1024; w.snowDone = true;
     }
+    w.target = 1 - w.darkMax;
+    T.rain = []; T.snow = [];
+  }
+  function updateWeather(T, dt){
+    if (!T.weather || typeof T.weather.rainWill !== 'boolean') T.weather = defaultWeather();
+    const w = T.weather;
+    if (w.flash > 0) w.flash = Math.max(0, w.flash - dt * 2.2);
+    if (w.phase === 0){
+      if (w.rainWill && !w.rainDone && T.aW >= 0 && T.aW <= 3840) startWeather(T, 1);
+      else if (w.snowWill && !w.snowDone && T.aW >= 10240 && T.aW <= 12800) startWeather(T, 2);
+    } else {
+      w.elapsed += dt;
+      if (w.phase === 1){
+        w.dark = w.darkMax * Math.min(1, w.elapsed / Math.max(1, w.ramp));
+        if (w.elapsed >= w.ramp){ w.phase = 2; w.elapsed = 0; }
+      } else if (w.phase === 2){
+        w.dark = w.darkMax;
+        if (w.type === 1 && Math.random() < dt / 3300){ w.flash = 512; }
+        if (w.elapsed >= w.peak){ w.phase = 3; w.elapsed = 0; }
+      } else if (w.phase === 3){
+        w.dark = w.darkMax * Math.max(0, 1 - w.elapsed / Math.max(1, w.down));
+        if (w.elapsed >= w.down){
+          w.phase = 0; w.type = 0; w.dark = 0; w.flash = 0; T.rain = []; T.snow = [];
+        }
+      }
+    }
+    const speed = 1 + T.aW / 3000;
+    if (w.type === 1 && w.phase > 0){
+      while (T.rain.length < 300){
+        T.rain.push({x:Math.random()*1600-400, y:Math.random()*900-200, vx:-220-80*Math.random(), vy:520+220*Math.random(), len:14+Math.random()*10, fg:T.rain.length>=210});
+      }
+      for (const p of T.rain){
+        p.x += p.vx*dt/1000*speed; p.y += p.vy*dt/1000*speed;
+        if (p.y > 520 || p.x < -500){ p.x = Math.random()*1700-350; p.y = -300-Math.random()*200; }
+      }
+    } else if (w.type === 2 && w.phase > 0){
+      while (T.snow.length < 300){
+        T.snow.push({x:Math.random()*1600-400, y:Math.random()*900-200, vy:55+60*Math.random(), ph:Math.random()*6.28, r:1+Math.floor(Math.random()*2), fg:T.snow.length>=210});
+      }
+      for (const p of T.snow){
+        p.y += p.vy*dt/1000*speed; p.x += Math.sin(p.ph + T.skyTime/700)*18*dt/1000;
+        if (p.y > 520){ p.y=-250-Math.random()*200; p.x=Math.random()*1600-400; }
+      }
+    } else if (w.phase === 0){ T.rain.length = 0; T.snow.length = 0; }
     // atmo objects spawn based on altitude
     const alt = T.aW - 512;
     const list = [
@@ -568,6 +607,27 @@
       if (o.active){
         o.x += o.sp*dt/1000/1600;
         if (o.x > 1.25) o.x = -0.25; else if (o.x < -0.25) o.x = 1.25;
+      }
+    }
+  }
+  function drawWeatherParticles(T, ctx, V, foreground){
+    const w = T.weather; if (!w || w.phase <= 0) return;
+    const W = V.w, H = V.h, S = RB.uiScale(V);
+    if (w.type === 1){
+      ctx.strokeStyle = 'rgba(190,215,245,' + (foreground ? 0.62 : 0.38) + ')';
+      ctx.lineWidth = Math.max(1, (foreground ? 1.4 : 1.0) * S);
+      for (const p of T.rain){
+        if (!!p.fg !== foreground) continue;
+        const x = (p.x/1600)*W, y = (p.y/520)*H;
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (p.vx/p.vy)*p.len*S*0.8, y - p.len*S); ctx.stroke();
+      }
+    } else if (w.type === 2){
+      ctx.fillStyle = 'rgba(255,255,255,' + (foreground ? 0.9 : 0.55) + ')';
+      for (const p of T.snow){
+        if (!!p.fg !== foreground) continue;
+        const x = (p.x/1600)*W, y = (p.y/520)*H;
+        const r = (p.r * (foreground ? 1.5 : 0.9)) * S;
+        ctx.fillRect(Math.round(x), Math.round(y), Math.max(1, Math.round(r)), Math.max(1, Math.round(r)));
       }
     }
   }
@@ -726,9 +786,14 @@
         if (tree) ctx.drawImage(tree, Math.round(cx + 24*sc), Math.round(gy - tree.height*sc + 6), Math.round(tree.width*sc), Math.round(tree.height*sc));
       }
     }
-    // weather darkening overlay
+    // weather: фоновый слой частиц (перед затемнением), затем затемнение и вспышка
+    drawWeatherParticles(T, ctx, V, false);
     if (T.weather.dark > 0.001){
       ctx.fillStyle = 'rgba(12,24,48,'+ (T.weather.dark*0.55) +')';
+      ctx.fillRect(0,0,W,H);
+    }
+    if (T.weather.flash > 0){
+      ctx.fillStyle = 'rgba(235,245,255,' + Math.min(0.45, T.weather.flash / 1024 * 0.45) + ')';
       ctx.fillRect(0,0,W,H);
     }
   }
@@ -801,20 +866,11 @@
     const S = RB.uiScale(V); // масштаб логических единиц (360 = высота)
     const sprites = app.assets.sprites;
     ctx.save();
-    // weather particles
-    if (T.weather.type===1 && T.weather.phase!==3){
-      ctx.strokeStyle='rgba(190,215,245,0.55)'; ctx.lineWidth=Math.max(1,1.2*S);
-      for (const p of T.rain){
-        const x = (p.x/1600)*W, y=(p.y/520)*H;
-        ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x + (p.vx/p.vy)*p.len*S*0.8, y - p.len*S); ctx.stroke();
-      }
-    } else if (T.weather.type===2 && T.weather.phase!==3){
-      ctx.fillStyle='rgba(255,255,255,0.8)';
-      for (const p of T.snow){
-        const x = (p.x/1600)*W, y=(p.y/520)*H;
-        const r = (p.r*1.2)*S;
-        ctx.fillRect(Math.round(x),Math.round(y),Math.max(1,Math.round(r)),Math.max(1,Math.round(r)));
-      }
+    // weather: передний слой частиц и вспышка молнии
+    drawWeatherParticles(T, ctx, V, true);
+    if (T.weather.flash > 0){
+      ctx.fillStyle = 'rgba(255,255,255,' + Math.min(0.3, T.weather.flash / 1024 * 0.3) + ')';
+      ctx.fillRect(0,0,W,H);
     }
     // birds
     for (const b of T.birds){
@@ -846,6 +902,10 @@
     const co = Math.floor(F0/15);                 // House.co = F/15
     const cn = Math.max(8, Math.floor(E0/20));    // House.cn = E/20
     const modeCity = T.mode === 'city' || T.mode === 'place';
+    // Индикатор лёгкого режима, чтобы игрок видел assist во время стройки.
+    if (T.easy){
+      RB.font.draw(ctx, RB.x('easy_badge'), D(E0-8), D(6), {size:0.62*S, color:'#ffe45c', align:'right', outline:'rgba(0,0,0,0.75)'});
+    }
     // 0) искры вокруг верхнего блока после идеальной установки (House.h, 600мс)
     if (T.bs > 0 && T.cg - (T.ch||0) < 600){
       const n = T.cg - T.ch;
@@ -890,7 +950,7 @@
       const fw = xImg.width/10;
       ctx.save(); ctx.beginPath(); ctx.rect(D(cn+(cn>>1)+14+4), D(F0-co-72), D(11), D(72)); ctx.clip();
       for (let i=0;i<=3;i++){
-        let fr = (T.bl-1)*2 + (i===0?1:0);
+        let fr = (T.bl-1)*2;
         if (i > T.ba) fr = (T.cg - (T.bc||0) < 100 && i <= T.ba + (T.bb||0)) ? (T.bl-1)*2+1 : 8;
         else if (T.ba===1 && Math.floor(T.cg/500)%2===0) fr = 9;
         fr = RB.clamp(fr,0,9);
@@ -916,7 +976,7 @@
       }
     }
     // 2b) городской режим: человек (клип 11x19) + одометр населения img16 шаг 6 (3497-3503)
-    if (modeCity && T.bs > 0){
+    if (T.bs > 0){
       const person = sprites[18];
       if (person){
         ctx.save(); ctx.beginPath(); ctx.rect(D(E0-cn-28-3-11), D(F0-co-2-19), D(11), D(19)); ctx.clip();
@@ -1064,14 +1124,57 @@
       ctx.strokeRect(bx+S, by+S, bw-2*S, bh-2*S);
       RB.font.draw(ctx, RB.x('drop_btn'), W/2, by+9*S, {size:0.9*S, color: can?'#ffffff':'#9aa9bd', align:'center'});
       if (!app.dialog && !app.pause && !app.langMenu){
-        app.addHotspot(bx, by, bw, bh, ()=>{ if (!tryDrop(T)) RB.audio.sfx('error'); });
+        app.addHotspot(bx, by, bw, bh, ()=>{ if (!tryDrop(T)) playSfx('error'); });
       }
     }
     ctx.restore();
   }
 
+  // Read-only прогноз результата сброса ПРЯМО СЕЙЧАС: клонирует состояние и прогоняет
+  // те же тики 25 мс (yCamera/pCrane/sStep/qSway/sway/F), не меняя исходную башню.
+  // Возвращает {land, perfect, offset} или null, если сброс сейчас невозможен.
+  function previewDrop(T, opts){
+    if (!T || T.finished || T.paused || T.aw[0] !== 1 || T.bk === 2) return null;
+    let C;
+    try { C = JSON.parse(JSON.stringify(T)); } catch(e){ return null; }
+    // opts.raw=true — прогноз без easy-снапа (для QA сравнения окна попадания).
+    if (opts && opts.raw) C.easy = false;
+    const oldBs = C.bs;
+    simQuiet = true;
+    try {
+      doDrop(C, true);
+      for (let step=0; step<160; step++){
+        C.cg += 25;
+        yCamera(C);
+        pCrane(C, 25);
+        sStep(C, 25);
+        qSway(C, 25);
+        sway(C);
+        if (C.bA > 0){
+          C.bA = C.bA - 25 - idiv((C.bz-1)*25, 6);
+          if (C.bA <= 0) comboEnd(C);
+        } else if (C.bA > -2000) C.bA -= 25;
+        // Успешное приземление: F() ставит aE=cg и увеличивает bs; при этом aw может
+        // стать 4 (обычный этаж), 6 (подъём крана к крыше при bs==bg-1) или bk=2 (крыша).
+        if (C.aE === C.cg && C.bs > oldBs){
+          let off = 0;
+          if (oldBs > 0){
+            const af = C.aF[((oldBs%20)+20)%20];
+            off = (af === undefined) ? 9999 : af;
+          }
+          return {land:true, perfect: (oldBs === 0) || off === 0, offset: off, step, bsAfter:C.bs, bkAfter:C.bk, bqAfter:C.bq, awAfter:C.aw[0]};
+        }
+        if (C.aw[0] !== 2){
+          return {land:false, perfect:false, offset:null, step, aw:C.aw[0], bk:C.bk};
+        }
+        if (C.finished) break;
+      }
+      return {land:false, perfect:false, offset:null, step:-1};
+    } finally { simQuiet = false; }
+  }
+
   RB.Tower = {
-    defaults, init, saveState, loadState, step, tryDrop, camera, proj2,
+    defaults, init, saveState, loadState, step, tryDrop, camera, proj2, previewDrop,
     renderBackground, renderCrane2D, renderOverlay, glItems,
     get BE(){return BE;}, FOV, CAMZ, TARGETS, ROOF_MIN
   };

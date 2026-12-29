@@ -21,7 +21,7 @@
   function fontStr(px, weight){
     // OS/2 weightClass: Regular 400, SemiBold 700 — bold-запрос уходит в SemiBold
     const bold = (weight === 'bold' || weight === '700' || weight === 700);
-    return (bold ? '400 ' : '400 ') + px + 'px ' + (bold ? FONT_STACK_BOLD : FONT_STACK);
+    return '400 ' + px + 'px ' + (bold ? FONT_STACK_BOLD : FONT_STACK);
   }
   function wrapLines(text, px, wrapW, weight){
     // Измеряем тем же начертанием, которым потом рисуем: иначе SemiBold
@@ -38,15 +38,20 @@
       }
       const words = para.split(' ');
       let cur = '';
-      for (let wi=0; wi<words.length; wi++){
-        const w = words[wi];
+      const pushWord = (w)=>{
         const test = cur ? cur + ' ' + w : w;
-        if (measCtx.measureText(test).width > wrapW && cur){
-          lines.push(cur); cur = w;
-        } else {
-          cur = test;
+        if (measCtx.measureText(test).width <= wrapW){ cur = test; return; }
+        if (cur){ lines.push(cur); cur = ''; }
+        // Длинное «слово» без пробелов (CJK-абзацы, длинные токены) режем по символам,
+        // как это делает оригинальный Ui.wrapPages (hard-cut ветка tooLong).
+        let part = '';
+        for (const ch of Array.from(w)){
+          if (part && measCtx.measureText(part + ch).width > wrapW){ lines.push(part); part = ch; }
+          else part += ch;
         }
-      }
+        cur = part;
+      };
+      for (let wi=0; wi<words.length; wi++) pushWord(words[wi]);
       if (cur) lines.push(cur);
     }
     // измерим максимальную ширину

@@ -161,7 +161,7 @@
       } else {
         panelW = Math.min(W-24*S, 360*S);
         logoW = Math.min(W*0.62, 260*S); logoH = logoW*(195/240);
-        const titleH = Math.round(titleSize*1.28);
+        const titleH = Math.round(titleSize*10*1.28); // RB.font рисует px = size*10
         const totalH = logoH + 6*S + titleH + 12*S + panelH;
         const startY = Math.max(8*S, (H - totalH)/2 - H*0.03);
         logoX = (W-logoW)/2; logoY = startY;
@@ -196,14 +196,16 @@
         if (it.sub) RB.font.draw(ctx, it.sub, panelX+44*S, ry+18*S, {size:0.6*S, color: selected?'#294066':'#9fc0e6'});
         this.addHotspot(panelX+10*S, ry, panelW-20*S, rowH-4*S, ()=>{ this.menuSel=i; RB.audio.sfx('click'); if (it.action) it.action(); });
       }
-      // settings buttons
+      // settings buttons (порядок первых четырёх сохранён для совместимости QA/привычного UI;
+      // лёгкий режим — пятая явная кнопка с состоянием вкл/выкл)
       const sy = panelY + panelH - 48*S;
-      const btnH = 28*S, btnGap = 6*S;
-      const btnW = (panelW - 24*S - 3*btnGap)/4;
+      const btnH = 28*S, btnGap = 5*S;
+      const btnW = (panelW - 24*S - 4*btnGap)/5;
       const sets = RB.audio.constructor.SOUND_SETS;
       const bankName = s => s.charAt(0).toUpperCase() + s.slice(1);
       const langCode = RB.getLocale().split('-')[0].toUpperCase();
-      const labels = [ RB.x('language') + ': ' + langCode, RB.audio.enabled?RB.x('sound_on'):RB.x('sound_off'), RB.x('bank') + ': ' + bankName(RB.audio.soundSet), RB.x('fullscreen') ];
+      const easyOn = !!this.save.settings.easy;
+      const labels = [ RB.x('language_short') + ': ' + langCode, RB.audio.enabled?RB.x('sound_on_short'):RB.x('sound_off_short'), RB.x('bank') + ': ' + bankName(RB.audio.soundSet), RB.x('fullscreen_short'), RB.x('easy_short') + ': ' + (easyOn?RB.x('on'):RB.x('off')) ];
       this.menuSetSel = this.menuSetSel || null;
       const actions = [
         ()=>this.openLangMenu(false),
@@ -214,17 +216,19 @@
           this.save.settings.soundSet = next; this.persist();
           RB.audio.sfx('click');
         },
-        ()=>this.toggleFullscreen()
+        ()=>this.toggleFullscreen(),
+        ()=>this.toggleEasy()
       ];
-      for (let i=0;i<4;i++){
+      for (let i=0;i<5;i++){
         const bx = panelX + 12*S + i*(btnW+btnGap);
-        ctx.fillStyle='rgba(20,48,86,0.9)'; ctx.fillRect(bx, sy, btnW, btnH);
-        ctx.strokeStyle='#7fb6e6'; ctx.lineWidth=1*S; ctx.strokeRect(bx+0.5, sy+0.5, btnW-1, btnH-1);
+        ctx.fillStyle = i===4 && easyOn ? 'rgba(90,72,20,0.92)' : 'rgba(20,48,86,0.9)';
+        ctx.fillRect(bx, sy, btnW, btnH);
+        ctx.strokeStyle = i===4 && easyOn ? '#ffe45c' : '#7fb6e6'; ctx.lineWidth = (i===4 && easyOn)?2*S:1*S; ctx.strokeRect(bx+0.5, sy+0.5, btnW-1, btnH-1);
         if (this.menuSetSel === i){
           ctx.strokeStyle='#ffe97a'; ctx.lineWidth=2*S;
           ctx.strokeRect(bx-1.5, sy-1.5, btnW+3, btnH+3);
         }
-        RB.font.draw(ctx, labels[i], bx+btnW/2, sy+7*S, {size:0.54*S, color:'#dff0ff', align:'center', wrapW:btnW-4*S});
+        RB.font.draw(ctx, labels[i], bx+btnW/2, sy+7*S, {size:0.46*S, color:i===4&&easyOn?'#fff2a8':'#dff0ff', align:'center', wrapW:btnW-2*S});
         this.addHotspot(bx, sy, btnW, btnH, actions[i]);
       }
       this._menuSetActions = actions;
@@ -234,6 +238,16 @@
       RB.font.draw(ctx, RB.x('select'), 12*S, H-18*S, {size:0.78*S, color:'#ffffff'});
       RB.font.draw(ctx, RB.x('exit'), W-12*S, H-18*S, {size:0.78*S, color:'#ffffff', align:'right'});
       this.addHotspot(0, H-22*S, W*0.5, 22*S, ()=>{ const it=items[this.menuSel]; if (it && it.action){ RB.audio.sfx('click'); it.action(); } });
+      this.addHotspot(W*0.5, H-22*S, W*0.5, 22*S, ()=>{ RB.audio.sfx('click'); this.exitGame(); });
+    }
+    exitGame(){
+      this.persist();
+      try { window.close(); } catch(e){}
+      setTimeout(()=>{
+        if (!window.closed && this.screen === 'menu' && !this.dialog){
+          this.showDialog(RB.x('exit_msg'), null, [{label:RB.x('ok')}]);
+        }
+      }, 60);
     }
     drawScores(ctx, V){
       const W=V.w,H=V.h,S=RB.uiScale(V);
@@ -257,7 +271,8 @@
           const r=rows[i];
           ctx.fillStyle = i%2? 'rgba(255,255,255,0.04)':'rgba(255,255,255,0.08)';
           ctx.fillRect(x+6*S, yy-2*S, w-12*S, 18*S);
-          RB.font.draw(ctx, (i+1)+'. '+(r.name||'-'), x+14*S, yy, {size:0.78*S, color:'#fff'});
+          const easyTag = r.easy ? ' ['+RB.x('easy_short')+']' : '';
+          RB.font.draw(ctx, (i+1)+'. '+(r.name||'-')+easyTag, x+14*S, yy, {size:0.78*S, color:'#fff', wrapW:w-112*S});
           RB.font.draw(ctx, String(r.pop), x+w-92*S, yy, {size:0.78*S, color:'#ffe45c', align:'right'});
           if (type==='quick') RB.font.draw(ctx, String(r.height||0), x+w-14*S, yy, {size:0.78*S, color:'#8fe3ff', align:'right'});
           yy += 20*S;
@@ -371,7 +386,7 @@
       const imgH = img ? Math.min(H*0.34, img.height*(imgW/img.width)) : 0;
       const contentH = Math.max(textH, imgH);
       const single = d.buttons.length === 1;
-      const footerH = single ? 16*S + 18*KS : 34*S + 20*S;
+      const footerH = single ? 42*S : 34*S + 20*S;
       const ph = Math.min(H-40*S, contentH + footerH + 26*S + 12*KS);
       const px=(W-pw)/2, py=(H-ph)/2;
       // slide-down: бокс приезжает сверху за 600мс (House.c: min = h*(cg-bX)/600)
@@ -403,19 +418,17 @@
         RB.font.draw(ctx, '▼', px+pw/2, viewY+textH-4*S, {size:0.7*S, color:'#915555', align:'center'});
       }
       if (single){
-        // оригинальный бейдж-клавиша img_00 (кадры: 0=вверх, 1=вниз, 2=«5»)
-        const badge = this.assets.sprites[0];
-        const bsize = 18*KS;
-        const frame = (maxScroll > 4*S && (d.scroll||0) < maxScroll - 4*S) ? 1 : 2;
-        const bx = px + (pw - bsize)/2, by = pyS + ph - bsize - 10*S;
-        if (badge){
-          ctx.imageSmoothingEnabled=false;
-          ctx.drawImage(badge, 0, frame*18, 18, 18, Math.round(bx), Math.round(by), Math.round(bsize), Math.round(bsize));
-        } else {
-          RB.font.draw(ctx, d.buttons[0].label, W/2, by, {size:0.85*S, color:'#000', align:'center'});
-        }
-        const hit = Math.max(34*S, bsize*1.7);
-        this.addModalHotspot(bx+bsize/2-hit/2, by+bsize/2-hit/2, hit, hit, ()=>{
+        // Современная кнопка OK/Далее вместо классического бейджа-«5»: понятна с первого
+        // взгляда, работает по клику/тапу и с клавиатуры (Enter/Space).
+        const more = maxScroll > 4*S && (d.scroll||0) < maxScroll - 4*S;
+        const label = more ? RB.x('next') : d.buttons[0].label || RB.x('ok');
+        const bbw = Math.min(132*S, pw - 44*S), bbh = 30*S;
+        const bx = px + (pw - bbw)/2, by = pyS + ph - bbh - 10*S;
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(bx, by, bbw, bbh);
+        ctx.strokeStyle = '#140C0C'; ctx.lineWidth = 1.5*S;
+        ctx.strokeRect(bx + 0.5*S, by + 0.5*S, bbw - S, bbh - S);
+        RB.font.draw(ctx, label, bx + bbw/2, by + 8*S, {size:0.88*S, color:'#000000', align:'center', wrapW:bbw - 10*S});
+        this.addModalHotspot(bx, by, bbw, bbh, ()=>{
           RB.audio.sfx('click');
           if (!this.dialogAdvance(d)) this.closeDialog(0);
         });

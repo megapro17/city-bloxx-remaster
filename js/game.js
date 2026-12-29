@@ -7,13 +7,14 @@
   function defaultSave(){
     return {
       version:1,
-      settings:{ lang:'ru-RU', sound:true, lastName:'PLAYER', soundSet:'lloyd' },
+      settings:{ lang:'ru-RU', sound:true, lastName:'PLAYER', soundSet:'lloyd', easy:false },
       city:null,
       cityTower:null,
       quick:null,
       tut:{ cityTower:false, quickTower:false, combo:false },
       high:{ quick:[], city:[] },
-      records:{ bestPop:0, bestHeight:0, bestCombo:0 }
+      records:{ bestPop:0, bestHeight:0, bestCombo:0 },
+      recordsEasy:{ bestPop:0, bestHeight:0, bestCombo:0 }
     };
   }
   function loadSave(){
@@ -26,9 +27,11 @@
       if (s.settings.lang === 'ru') s.settings.lang = 'ru-RU';
       else if (s.settings.lang === 'en') s.settings.lang = 'en-US';
       if (!window.LANG || !window.LANG[s.settings.lang]) s.settings.lang = 'ru-RU';
+      s.settings.easy = !!s.settings.easy;
       s.tut = Object.assign(d.tut, s.tut||{});
       s.high = Object.assign(d.high, s.high||{});
       s.records = Object.assign(d.records, s.records||{});
+      s.recordsEasy = Object.assign(d.recordsEasy, s.recordsEasy||{});
       return s;
     } catch(e){ return defaultSave(); }
   }
@@ -100,6 +103,7 @@
         this.city = Object.assign(RB.City.defaults(), this.save.city);
         this.city.grid = (this.city.grid||new Array(25).fill(null)).map(x=>x||null);
         if (!Array.isArray(this.city.flags)) this.city.flags = new Array(46).fill(false);
+        if (typeof this.city.towersCompleted !== 'number') this.city.towersCompleted = 0;
         this.city.tutWaiting = false;
         this._cityPopShown = this.city.pop; this._cityPopAnim = null;
         RB.City.computeReqs(this.city);
@@ -194,7 +198,7 @@
       document.addEventListener('visibilitychange', ()=>{ if (document.hidden) this.persist(); });
       const nameInput = document.getElementById('nameInput');
       const nameSave = document.getElementById('nameSave');
-      nameSave.addEventListener('click', ()=>this.submitName());
+      nameSave.addEventListener('click', ()=>{ if (performance.now() - (this.nameOpenT || 0) < 300) return; this.submitName(); });
       nameInput.addEventListener('keydown', e=>{
         if (e.key==='Enter'){ e.preventDefault(); this.submitName(); }
         else if (e.key==='Escape'){ e.preventDefault(); nameInput.value = this.save.settings.lastName || 'PLAYER'; this.submitName(); }
@@ -377,6 +381,7 @@
         this.city = Object.assign(RB.City.defaults(), this.save.city);
         this.city.grid = (this.city.grid||new Array(25).fill(null)).map(x=>x||null);
         if (!Array.isArray(this.city.flags)) this.city.flags = new Array(46).fill(false);
+        if (typeof this.city.towersCompleted !== 'number') this.city.towersCompleted = 0;
         this.city.tutWaiting = false;
         this._cityPopShown = this.city.pop; this._cityPopAnim = null;
         RB.City.computeReqs(this.city);
@@ -386,13 +391,14 @@
       }
     }
     enterCity(){
+      if (this.city) this.city.e = 0;
       this.screen = 'city';
       this.dialog = null; this.pause = null; this.tower = null;
       this.startMusicForScreen();
       this.persist();
     }
     startTowerFromCity(bl, bD, e){
-      const T = RB.Tower.init({mode:'city', bl, bD, bg:RB.TARGETS[bl-1], cheat:this.city && this.city.cheat});
+      const T = RB.Tower.init({mode:'city', bl, bD, bg:RB.TARGETS[bl-1], cheat:this.city && this.city.cheat, easy:!!this.save.settings.easy});
       this.tower = T;
       this.save.cityTower = RB.Tower.saveState(T);
       this.screen = 'tower';
@@ -407,7 +413,7 @@
     }
     newQuick(){
       this.save.quick = null;
-      const T = RB.Tower.init({mode:'quick', bl:4, bD:false, bg:40, cheat:false});
+      const T = RB.Tower.init({mode:'quick', bl:4, bD:false, bg:40, cheat:!!(this.city && this.city.cheat), easy:!!this.save.settings.easy});
       this.tower = T;
       this.save.quick = RB.Tower.saveState(T);
       this.screen = 'tower';
@@ -445,6 +451,12 @@
     }
     onTowerFinished(T){
       if (T.mode === 'city'){
+        // House.d++ на каждое завершение городской башни (House.java:1891) — нужно для prompt 46.
+        const cityObj = this.city || Object.assign(RB.City.defaults(), this.save.city);
+        if (!this.city) { this.city = cityObj; this.save.city = cityObj; }
+        if (typeof cityObj.towersCompleted !== 'number') cityObj.towersCompleted = 0;
+        cityObj.towersCompleted++;
+        this.persist();
         const proceed = ()=>{
           let text = RB.t(93,[T.bt]);
           text += '\n'+RB.t(94,[T.bs]);
@@ -467,8 +479,10 @@
           this.showDialog(RB.t(57), null, [{label:RB.x('ok'), action:()=>{ proceed(); }}]);
         } else proceed();
       } else {
-        // quick result
-        const rec = this.save.records;
+        // quick result; рекорды лёгкого режима храним отдельно от обычных
+        const easy = !!T.easy;
+        // Под читом рекорды не обновляем; лёгкий режим пишет в отдельную таблицу recordsEasy.
+        const rec = T.cheat ? {bestPop:0, bestHeight:0, bestCombo:0} : (easy ? this.save.recordsEasy : this.save.records);
         let text = RB.t(93,[T.bt]);
         if (T.bt > rec.bestPop){ text += '\n'+RB.t(96); rec.bestPop = T.bt; }
         text += '\n'+RB.t(94,[T.bs]);
@@ -480,8 +494,8 @@
         this.persist();
         this.showDialog(text, null, [{label:RB.x('ok'), action:()=>{
           this.tower = null;
-          if (this.quickQualifies(pop, height)){
-            this.pendingQuickResult = {pop, height, combo, name:'PLAYER'};
+          if (!T.cheat && this.quickQualifies(pop, height, easy)){
+            this.pendingQuickResult = {pop, height, combo, name:'PLAYER', easy};
             this.showNameEntry();
           } else {
             this.showMenu();
@@ -489,20 +503,23 @@
         }}]);
       }
     }
-    quickQualifies(pop, height){
-      const list = this.save.high.quick || [];
+    quickQualifies(pop, height, easy){
+      if (pop <= 0) return false;
+      const list = (this.save.high.quick || []).filter(x => !!x.easy === !!easy);
       if (list.length < 10) return true;
+      list.sort((a,b)=> (b.pop-a.pop) || (b.height-a.height));
       const last = list[list.length-1];
       return pop > last.pop || (pop === last.pop && height > (last.height||0));
     }
-    onCityRecord(pop){
+    onCityRecord(pop, easy){
       if (!this.save.high.city) this.save.high.city = [];
-      this.save.high.city.push({pop, date:Date.now()});
+      this.save.high.city.push({pop, date:Date.now(), easy:!!easy});
       this.save.high.city.sort((a,b)=> b.pop-a.pop);
       this.save.high.city = this.save.high.city.slice(0,10);
       this.persist();
     }
     showNameEntry(){
+      this.nameOpenT = performance.now();
       this.nameMode = true;
       const ov = document.getElementById('nameOverlay');
       const title = document.getElementById('nameTitle');
@@ -523,7 +540,7 @@
       if (this.pendingQuickResult){
         const r = this.pendingQuickResult;
         this.save.high.quick = this.save.high.quick || [];
-        this.save.high.quick.push({name, pop:r.pop, height:r.height, combo:r.combo, date:Date.now()});
+        this.save.high.quick.push({name, pop:r.pop, height:r.height, combo:r.combo, date:Date.now(), easy:!!r.easy});
         this.save.high.quick.sort((a,b)=> (b.pop-a.pop) || (b.height-a.height));
         this.save.high.quick = this.save.high.quick.slice(0,10);
         this.pendingQuickResult = null;
@@ -566,7 +583,18 @@
         this.persist();
         this.showMenu();
       }});
+      items.push({label: RB.x('easy') + ': ' + (this.save.settings.easy ? RB.x('on') : RB.x('off')), action:()=>{
+        this.toggleEasy();
+        this.pause.items = this.pauseItems();
+        this.pause.sel = Math.min(this.pause.sel, this.pause.items.length-1);
+      }});
       return items;
+    }
+    toggleEasy(){
+      this.save.settings.easy = !this.save.settings.easy;
+      if (this.tower) this.tower.easy = !!this.save.settings.easy;
+      RB.audio.sfx('click');
+      this.persist();
     }
     openPause(){
       if (this.dialog || this.nameMode) return;

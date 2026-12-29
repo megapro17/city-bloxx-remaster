@@ -11,7 +11,7 @@
       buildTimer:0, pendingBl:0, pendingBD:false, pendingE:0,
       anim:null, fade:0, cheat:false, cheatBuf:'', cheatProgress:0,
       lastMsg:'', postMsgT:0, tutWaiting:false, cityBest:0, enteredOnce:false,
-      tutorialDone:false, placingTutorialShown:false
+      tutorialDone:false, placingTutorialShown:false, towersCompleted:0
     };
   }
   function newCity(T){
@@ -59,7 +59,7 @@
   function typeName(t){ return RB.t(BUILD[t-1].names[0]); }
   function unlockPop(e){ return THRESH[AI[e]]; }
   function selectText(T){
-    if (T.m >= T.e) return RB.t(62, [typeName(T.e), RB.Tower.ROOF_MIN[T.e]]);
+    if (T.m >= T.e) return RB.t(62, [typeName(T.e + 1), RB.Tower.ROOF_MIN[T.e]]);
     if (T.e <= T.ak) return RB.t(BUILD[T.e].req);
     return RB.t(63, [unlockPop(T.e)]);
   }
@@ -106,7 +106,7 @@
           computeReqs(T);
           const oldH = T.h, oldN = T.n, oldAk = T.ak, oldM = T.m;
           milestones(T);
-          if (T.pop > T.cityBest){ T.cityBest = T.pop; if (app.onCityRecord) app.onCityRecord(T.pop); }
+          if (T.pop > T.cityBest){ T.cityBest = T.pop; if (!T.cheat && app.onCityRecord) app.onCityRecord(T.pop, !!(app.save && app.save.settings && app.save.settings.easy)); }
           if (T.h>oldH || T.n>oldN || T.ak>oldAk || T.m>oldM) setTimeout(()=>RB.audio.playJingle(87), 60);
           T.lastMsg = a.msg || '';
           T.postMsgT = 750;
@@ -118,11 +118,14 @@
         T.mode = 'overview';
         T.fade = 1200;
         if (app.persist) app.persist();
-        if (a.kind === 'place' && !T.flags[4] && app.showDialog){
-          T.flags[4] = true;
+        // Prompt 40 показывается после завершения размещения/сноса (оригинал k.java:526-530);
+        // флаг ставим только после закрытия диалога, чтобы сохранение не теряло подсказку.
+        if (!T.flags[4] && app.showDialog){
           T.tutWaiting = true;
           app.persist();
-          app.showDialog(RB.t(40), null, [{label:RB.x('ok'), action:()=>{ T.tutWaiting=false; }}]);
+          app.showDialog(RB.t(40), null, [{label:RB.x('ok'), action:()=>{
+            T.flags[4] = true; T.tutWaiting = false; if (app.persist) app.persist();
+          }}]);
         }
       }
     }
@@ -132,48 +135,47 @@
   }
   function maybeTutorials(T, app){
     if (T.mode !== 'overview') return;
-    const show = (text, image, flag)=>{ T.tutWaiting=true; if (app.persist) app.persist(); app.showDialog(text, image, [{label:RB.x('ok'), action:()=>{ T.tutWaiting=false; }}]); };
-    if (!T.flags[0]){
-      T.flags[0]=true;
-      show(RB.t(36), null, 0); return;
-    }
-    if (!T.flags[1]){ T.flags[1]=true; show(RB.t(37), null, 1); return; }
-    if (!T.flags[2]){ T.flags[2]=true; show(RB.isTouch()? RB.x('touch_select_hint') : RB.t(38,[RB.keyName()]), null, 2); return; }
-    if (!T.flags[5] && T.h===1){ T.flags[5]=true; show(RB.t(41,[THRESH[1]]), null, 5); return; }
+    // Флаг туториала выставляем только при закрытии диалога: если игрок перезагрузит
+    // страницу с открытой подсказкой, она не потеряется (оригинал хранит последний prompt id z).
+    const show = (text, image, flag)=>{
+      T.tutWaiting = true;
+      if (app.persist) app.persist();
+      app.showDialog(text, image, [{label:RB.x('ok'), action:()=>{
+        T.flags[flag] = true; T.tutWaiting = false;
+        if (app.persist) app.persist();
+      }}]);
+    };
+    if (!T.flags[0]){ show(RB.t(36), null, 0); return; }
+    if (!T.flags[1]){ show(RB.t(37), null, 1); return; }
+    if (!T.flags[2]){ show(RB.isTouch()? RB.x('touch_select_hint') : RB.t(38,[RB.keyName()]), null, 2); return; }
+    if (!T.flags[5] && T.h===1){ show(RB.t(41,[THRESH[1]]), null, 5); return; }
     if (T.h>1 && T.h<20 && !T.flags[4+T.h]){
-      T.flags[4+T.h]=true;
       const id = (T.h===5)?58:((T.h===17)?59:((T.h===19)?60:43));
       show(RB.t(id,[THRESH[T.h]]), null, 4+T.h); return;
     }
-    if (!T.flags[43] && T.h===20){ T.flags[43]=true; show(RB.t(52), null, 43); return; }
+    if (!T.flags[43] && T.h===20){ show(RB.t(52), null, 43); return; }
     if (!T.flags[24] && T.n===1){
-      T.flags[24]=true;
-      const badge = app.assets.sprites[71]; // c[0]
+      const badge = app.assets.sprites[71];
       show(RB.t(45), badge, 24); return;
     }
     if (T.n>1 && !T.flags[23+T.n]){
-      T.flags[23+T.n]=true;
       const img = app.assets.sprites[70 + T.n];
       show(RB.t(44, [citySizeName(T.n-1), citySizeName(T.n)]), img, 23+T.n); return;
     }
-    if (!T.flags[33] && T.h===2){ T.flags[33]=true; show(RB.t(42), null, 33); return; }
+    if (!T.flags[33] && T.h===2){ show(RB.t(42), null, 33); return; }
     if (T.ak>0 && !T.flags[33+T.ak] && !T.anim){
-      T.flags[33+T.ak]=true;
       const an = [RB.t(47, ['↑','↓']), RB.t(49), RB.t(50)];
       show(an[T.ak-1], null, 33+T.ak); return;
     }
     if (T.flags[34] && !T.flags[37]){
-      T.flags[37]=true; show(RB.t(48), null, 37); return;
+      show(RB.t(48), null, 37); return;
     }
     if (T.m>=0 && !T.flags[39+T.m] && !T.anim){
-      T.flags[39+T.m]=true;
-      const aoPlural = RB.t(87 + T.m); // 87..90? id 87+? g.d(87..90) -> idx 92,86,88,90; map carefully:
-      // strings for plural types: use RB.t([id 87,88,89,90][T.m])? g.d(83..86) singular; g.d(87..90) plural:
       const plur = RB.t([87,88,89,90][T.m]);
       show(RB.t(51,[plur]), null, 39+T.m); return;
     }
-    if (T.allFull && !T.flags[44]){ T.flags[44]=true; show(RB.t(53,[citySizeName(T.n)]), null, 44); return; }
-    if (T.flags[44] && !T.flags[45]){ T.flags[45]=true; show(RB.t(54,[THRESH[20]]), null, 45); return; }
+    if (T.allFull && !T.flags[44]){ show(RB.t(53,[citySizeName(T.n)]), null, 44); return; }
+    if (T.flags[44] && !T.flags[45]){ show(RB.t(54,[THRESH[20]]), null, 45); return; }
   }
 
   function inputKey(T, key, app){
@@ -196,7 +198,7 @@
           const code = nextTypeCode(T);
           let bl = code, bd=false;
           if (bl>4){ bl-=4; bd=true; }
-          T.pendingBl = bl; T.pendingBD = bd; T.buildTimer = 450;
+          T.pendingBl = bl; T.pendingBD = bd; T.buildTimer = 500;
           RB.audio.sfx('click');
         } else RB.audio.sfx('error');
       }
@@ -255,16 +257,26 @@
   }
   function enterPlacement(T, bl, pop, frame, app){
     T.mode = 'place';
-    T.W = bl; T.X = pop; T.Y = frame || 1;
+    T.W = bl; T.X = pop;
+    // 0 — валидный кадр «провал крыши» (bq=0); нельзя подменять его на 1 через ||.
+    T.Y = (frame === undefined || frame === null) ? 0 : RB.clamp(frame, 0, 3);
     T.ci = 2; T.cj = 2;
     computeReqs(T);
     T.anim = null;
     if (!T.flags[3]){
-      T.flags[3] = true;
       T.tutWaiting = true;
       app.persist();
       const placeHint = RB.isTouch() ? RB.x('touch_place_tutorial') : RB.t(39,['←','→','↑','↓',RB.keyName()])+'\n'+RB.t(158);
-      app.showDialog(placeHint, null, [{label:RB.x('ok'), action:()=>{ T.tutWaiting=false; }}]);
+      app.showDialog(placeHint, null, [{label:RB.x('ok'), action:()=>{
+        T.flags[3] = true; T.tutWaiting = false; if (app.persist) app.persist();
+      }}]);
+    } else if (!T.flags[38] && (T.towersCompleted || 0) >= 2){
+      // Оригинал k.a(bl,pop,frame): подсказка 46 на второй завершённой башне (House.d==2).
+      T.tutWaiting = true;
+      app.persist();
+      app.showDialog(RB.t(46), null, [{label:RB.x('ok'), action:()=>{
+        T.flags[38] = true; T.tutWaiting = false; if (app.persist) app.persist();
+      }}]);
     }
     app.persist();
   }
@@ -351,12 +363,12 @@
       ctx.strokeStyle = selected ? '#ffe97a' : (unlocked ? '#7fb6e6' : '#44546a');
       ctx.lineWidth = selected ? 2 : 1;
       ctx.strokeRect(cardX+0.5, cy+0.5, cardW-1, cardH-1);
-      const textW = cardW - 42*S;
-      RB.font.draw(ctx, RB.t(BUILD[i].names[0]), cardX+5*S, cy+6*S, {size:0.52*S, color: unlocked?'#ffffff':'#8a99ad', wrapW:textW});
+      const textW = cardW - 32*S;
+      RB.font.draw(ctx, RB.t(BUILD[i].names[0]), cardX+5*S, cy+6*S, {size:0.48*S, color: unlocked?'#ffffff':'#8a99ad', wrapW:textW});
       const sp = sprites[25+i];
       if (sp && unlocked){
         const fw = sp.width/4, fh=sp.height;
-        const sc = Math.min((cardH-8*S)/fh, (cardW*0.25)/fw);
+        const sc = Math.min((cardH-8*S)/fh, (cardW*0.22)/fw);
         ctx.imageSmoothingEnabled=false;
         ctx.globalAlpha = selected?1:0.88;
         ctx.drawImage(sp, 3*fw,0,fw,fh, Math.round(cardX+cardW-6*S-fw*sc), Math.round(cy+(cardH-fh*sc)/2 - 4*S), Math.round(fw*sc), Math.round(fh*sc));
@@ -385,7 +397,7 @@
         ctx.strokeStyle = selected ? '#ffe97a' : (unlocked ? '#7fb6e6' : '#44546a');
         ctx.lineWidth = selected ? 2 : 1;
         ctx.strokeRect(cx+0.5, cy+0.5, cardW-1, cardH-1);
-        RB.font.draw(ctx, RB.t(BUILD[i].names[0]), cx+cardW/2, cy+5*S, {size:0.55*S, color: unlocked?'#ffffff':'#8a99ad', align:'center', wrapW:cardW-6*S});
+        RB.font.draw(ctx, RB.t(BUILD[i].names[0]), cx+cardW/2, cy+5*S, {size:0.50*S, color: unlocked?'#ffffff':'#8a99ad', align:'center', wrapW:cardW-4*S});
         const sp = sprites[25+i];
         if (sp && unlocked){
           const fw = sp.width/4, fh = sp.height;
@@ -628,7 +640,7 @@
     const doAction = ()=>{
       if (T.mode==='overview'){
         const code=nextTypeCode(T); let bl=code, bd=false; if (bl>4){bl-=4;bd=true;}
-        if ((T.e<=T.ak && T.e<=T.az)||T.cheat){ T.pendingBl=bl; T.pendingBD=bd; T.buildTimer=300; RB.audio.sfx('click'); }
+        if ((T.e<=T.ak && T.e<=T.az)||T.cheat){ T.pendingBl=bl; T.pendingBD=bd; T.buildTimer=500; RB.audio.sfx('click'); }
       } else if (T.mode==='place'){
         placeConfirm(T, app);
       }
@@ -706,6 +718,9 @@
       }
     }
 
+    if (app.save && app.save.settings && app.save.settings.easy){
+      RB.font.draw(ctx, RB.x('easy_badge'), infoX + infoW - 8*S, infoY + 6*S, {size:0.6*S, color:'#ffe45c', align:'right'});
+    }
     // классическая нижняя строка-сообщение (порт k.java:794-816): белая панель + тикер
     const K2C = KC;
     let msg = '';

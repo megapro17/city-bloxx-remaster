@@ -1,4 +1,4 @@
-// Аудио: приоритет — оригинальные MIDI, отрендеренные через Nokia S60 3rd Edition soundfont (OGG),
+// Аудио: приоритет — оригинальные MIDI, отрендеренные через Nokia S60 3rd Edition soundfont (FLAC/M4A),
 // с WebAudio-MIDI-синтезатором как резервным вариантом.
 (function(){
   const RB = window.RB = window.RB || {};
@@ -262,7 +262,10 @@
       this.unlock();
       if (!this.ctx) return;
       if (this.buffers[id]) { this.playJingleBuffer(id, opt); return; }
-      if (this.raw[id] && this.ctx.state === 'running'){ this.decode(id); return; }
+      if (this.raw[id] && this.ctx.state === 'running'){
+        // Поставим в очередь: onBufferReady проиграет готовый буфер (без «мёртвого» массива).
+        this.pendingJingles.push({id, opt}); this.decode(id); return;
+      }
       if (this.failed[id] || !this.ctx || this.ctx.state !== 'running') { this.playSynthJingle(id, opt); return; }
       // ещё не загружено — короткий синтез-фолбэк, чтобы не было тишины
       this.playSynthJingle(id, opt);

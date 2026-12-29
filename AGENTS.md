@@ -14,5 +14,10 @@
 - Для запуска нужен HTTP-сервер (WebGL не читает текстуры с `file://`): `./serve.sh` → http://localhost:8765/.
 
 ## Проверка
-Headless Chromium (Patchright, SwiftShader): скрипты `../analysis/qa*.py`, `../analysis/shots_v4.py`.
-Проверять меню/языки/OST/рекорды/паузу, туториалы и диалоги, комбо/крыши/замену/снос, сохранение и продолжение, touch-поток 390×844 и вёрстку 960×720 / 844×390 / 320×568.
+Headless Chromium (Patchright, SwiftShader): скрипты `../analysis/qa_smoke.py`, `qa_city.py`, `qa_misc.py`,
+`qa_tower.py`, `qa_tower2.py`, `qa_mobile.py`, `qa_edge.py`, `qa_easy.py`, `shots_review.py`.
+Проверять меню/языки/OST/рекорды/паузу, туториалы и диалоги (кнопка OK/Далее), комбо/крыши/замену/снос,
+сохранение и продолжение, touch-поток 390×844 и вёрстку 960×720 / 844×390 / 320×568.
+Бот/идеалист: `../scripts/remaster_bot.py` (вход только клавиатурой/тачем; читает `RB.*`; `previewDrop`
+в `tower.js` — read-only прогноз). В основных прогонах `easy` и чит `626428826` выключены (assert в логе);
+лёгкий режим проверяется отдельно `qa_easy.py` и прогоном с `--easy`.
