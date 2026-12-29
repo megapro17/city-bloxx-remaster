@@ -15,8 +15,10 @@
 
 ## Проверка
 Headless Chromium (Patchright, SwiftShader): скрипты `../analysis/qa_smoke.py`, `qa_city.py`, `qa_misc.py`,
-`qa_tower.py`, `qa_tower2.py`, `qa_mobile.py`, `qa_edge.py`, `qa_easy.py`, `shots_review.py`.
-Проверять меню/языки/OST/рекорды/паузу, туториалы и диалоги (кнопка OK/Далее), комбо/крыши/замену/снос,
+`qa_tower.py`, `qa_tower2.py`, `qa_mobile.py`, `qa_edge.py`, `qa_easy.py`, `qa_easy2.py`,
+`qa_langs.py`, `qa_compat.py`, `shots_review.py`.
+Проверять меню/языки (86 локалей, скролл ▲/▼ на тач), OST/рекорды/паузу, туториалы и диалоги
+(кнопка OK/Далее), комбо/крыши/замену/снос, отсутствие кнопки DROP на тач (тап по свободной сцене),
 сохранение и продолжение, touch-поток 390×844 и вёрстку 960×720 / 844×390 / 320×568.
 Бот/идеалист: `../scripts/remaster_bot.py` (вход только клавиатурой/тачем; читает `RB.*`; `previewDrop`
 в `tower.js` — read-only прогноз). В основных прогонах `easy` и чит `626428826` выключены (assert в логе);

@@ -19,7 +19,7 @@
       ctrl_move:'Стрелки / WASD — движение', ctrl_drop:'Пробел / Enter — сбросить блок',
       ctrl_place:'Пробел / Enter — поставить башню', ctrl_menu:'Esc / M — меню',
       ctrl_click:'Мышь и касание тоже работают', ctrl_touch:'На телефоне: касание по экрану и кнопки на экране',
-      drop_btn:'БРОСИТЬ', touch_drop_hint:'Тапните по экрану или нажмите кнопку «БРОСИТЬ», чтобы бросить этаж. Допустимо промахов: %U, после этого строительство будет прекращено. Чем лучше построите, тем больше жителей.',
+      touch_drop_hint:'Тапните по свободному месту на экране, чтобы бросить этаж. Допустимо промахов: %U, после этого строительство будет прекращено. Чем лучше построите, тем больше жителей.',
       touch_select_hint:'Выберите тип башни на карточках сверху и нажмите кнопку «Строить».', touch_place_hint:'Нажмите «Поставить»', touch_demolish_hint:'Нажмите «Снести», чтобы убрать башню', touch_place_tutorial:'Выберите клетку и нажмите «Поставить». Старые башни можно заменить, а ненужную — снести.',
       city_title:'Постройка города', quick_title:'Быстрая стройка',
       build:'Строить', place:'Поставить', cannot_place:'Сюда нельзя ставить', demolish:'Снести',
@@ -56,7 +56,7 @@
       ctrl_move:'Arrows / WASD — move', ctrl_drop:'Space / Enter — drop block',
       ctrl_place:'Space / Enter — place tower', ctrl_menu:'Esc / M — menu',
       ctrl_click:'Mouse and touch also work', ctrl_touch:'On phone: tap the screen and use on-screen buttons',
-      drop_btn:'DROP', touch_drop_hint:'Tap the screen or press DROP to release the apartment block. You are allowed %U misses before the construction is canceled. The better you build, the more people will come.',
+      touch_drop_hint:'Tap an empty area of the screen to release the apartment block. You are allowed %U misses before the construction is canceled. The better you build, the more people will come.',
       touch_select_hint:'Pick a tower type from the cards above and press Build.', touch_place_hint:'Press Place', touch_demolish_hint:'Press Demolish to remove the tower', touch_place_tutorial:'Pick a tile and press Place. Old towers can be replaced; unwanted ones can be demolished.',
       city_title:'Build city', quick_title:'Quick game',
       build:'Build', place:'Place', cannot_place:'Cannot place here', demolish:'Demolish',
@@ -104,18 +104,26 @@
   RB.ID2IDX = ID2IDX; RB.EXTRA = EXTRA; RB.BUILD = BUILD; RB.THRESH = THRESH;
   RB.AI = AI; RB.AJ = AJ; RB.AL = AL; RB.TARGETS = TARGETS; RB.CHEAT = CHEAT;
   const LOCALE_NAMES = {
-    'ru-RU':'Русский', 'en-US':'English (US)', 'ar':'العربية', 'bg-BG':'Български', 'cs-CZ':'Čeština',
-    'da-DK':'Dansk', 'de':'Deutsch', 'el-GR':'Ελληνικά', 'es-ES':'Español (ES)', 'es-US':'Español (US)',
-    'et-EE':'Eesti', 'fa':'فارسی', 'fi-FI':'Suomi', 'fr':'Français', 'fr-CA':'Français (CA)',
-    'he-IL':'עברית', 'hi-IN':'हिन्दी', 'hr-HR':'Hrvatski', 'hu-HU':'Magyar', 'id-ID':'Bahasa Indonesia',
-    'is-IS':'Íslenska', 'it':'Italiano', 'lt-LT':'Lietuvių', 'lv-LV':'Latviešu', 'nl-NL':'Nederlands',
-    'no-NO':'Norsk', 'pl-PL':'Polski', 'pt-BR':'Português (BR)', 'pt-PT':'Português (PT)', 'ro-RO':'Română',
-    'sk-SK':'Slovenčina', 'sl-SI':'Slovenščina', 'sr-YU':'Srpski', 'sv':'Svenska', 'th-TH':'ไทย',
-    'tl-PH':'Filipino', 'tr-TR':'Türkçe', 'uk-UA':'Українська', 'ur':'اردو', 'vi-VN':'Tiếng Việt',
-    'xx':'Default', 'zh-CN':'简体中文', 'zh-HK':'繁體中文 (HK)', 'zh-TW':'繁體中文 (TW)'
+    'ru-RU':'Русский', 'en-US':'English (US)', 'ar':'العربية', 'af-ZA':'Afrikaans', 'am-ET':'አማርኛ',
+    'as-IN':'অসমীয়া', 'az-AZ':'Azərbaycanca', 'be':'Беларуская', 'bg-BG':'Български', 'bn':'বাংলা',
+    'bn-BD':'বাংলা (বাংলাদেশ)', 'bs-BA':'Bosanski', 'ca':'Català', 'cs-CZ':'Čeština', 'da-DK':'Dansk',
+    'de':'Deutsch', 'el-GR':'Ελληνικά', 'es-ES':'Español (ES)', 'es-US':'Español (US)', 'et-EE':'Eesti',
+    'eu':'Euskara', 'fa':'فارسی', 'fi-FI':'Suomi', 'fr':'Français', 'fr-CA':'Français (CA)',
+    'gl':'Galego', 'gu-IN':'ગુજરાતી', 'ha':'Hausa', 'he-IL':'עברית', 'hi-IN':'हिन्दी', 'hr-HR':'Hrvatski',
+    'hu-HU':'Magyar', 'hy':'Հայերեն', 'id-ID':'Bahasa Indonesia', 'ig-NG':'Igbo', 'is-IS':'Íslenska',
+    'it':'Italiano', 'ka-GE':'ქართული', 'kk-KZ':'Қазақша', 'km-KH':'ភាសាខ្មែរ', 'kn-IN':'ಕನ್ನಡ',
+    'ks-IN':'کٲشُر', 'ky-KG':'Кыргызча', 'ln':'Lingála', 'lt-LT':'Lietuvių', 'lv-LV':'Latviešu',
+    'mk-MK':'Македонски', 'ml-IN':'മലയാളം', 'mn-MN':'Монгол', 'mr-IN':'मराठी', 'ms-MY':'Bahasa Melayu',
+    'nl-NL':'Nederlands', 'no-NO':'Norsk', 'or-IN':'ଓଡ଼ିଆ', 'pa':'ਪੰਜਾਬੀ', 'pl-PL':'Polski',
+    'ps':'پښتو', 'pt-BR':'Português (BR)', 'pt-PT':'Português (PT)', 'ro-RO':'Română', 'si-LK':'සිංහල',
+    'sk-SK':'Slovenčina', 'sl-SI':'Slovenščina', 'sq':'Shqip', 'sr-YU':'Srpski', 'st':'Sesotho',
+    'sv':'Svenska', 'sw':'Kiswahili', 'ta':'தமிழ்', 'te-IN':'తెలుగు', 'tg-TJ':'Тоҷикӣ', 'th-TH':'ไทย',
+    'tk':'Türkmençe', 'tl-PH':'Filipino', 'tr-TR':'Türkçe', 'uk-UA':'Українська', 'ur':'اردو',
+    'uz-UZ':'Oʻzbekcha', 'vi-VN':'Tiếng Việt', 'xh':'isiXhosa', 'xx':'Default', 'yo':'Yorùbá',
+    'zh-CN':'简体中文', 'zh-HK':'繁體中文 (HK)', 'zh-TW':'繁體中文 (TW)', 'zu':'isiZulu'
   };
   RB.LOCALE_NAMES = LOCALE_NAMES;
-  const RTL = {'ar':1,'he-IL':1,'fa':1,'ur':1};
+  const RTL = {'ar':1,'he-IL':1,'fa':1,'ur':1,'ps':1,'ks-IN':1};
   let locale = 'ru-RU';
   let baseLang = 'ru';
   function normalizeLocale(l){

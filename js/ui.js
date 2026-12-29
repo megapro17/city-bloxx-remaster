@@ -336,6 +336,10 @@
       RB.font.draw(ctx, RB.x('language'), px+pw/2, py+12*S, {size:1.25*S, color:'#ffe45c', align:'center'});
       const rowH=24*S, viewRows=10;
       m.scroll = RB.clamp(m.scroll, 0, Math.max(0, m.list.length - viewRows));
+      if (m.list.length > viewRows){
+        const last = Math.min(m.list.length, m.scroll + viewRows);
+        RB.font.draw(ctx, (m.scroll+1)+'–'+last+' / '+m.list.length, px+pw-14*S, py+15*S, {size:0.6*S, color:'#a9c3de', align:'right'});
+      }
       const listY=py+40*S, listH=viewRows*rowH;
       const listX=px+14*S, listW=pw-28*S;
       ctx.save(); ctx.beginPath(); ctx.rect(listX, listY, listW, listH); ctx.clip();
@@ -362,10 +366,34 @@
         ctx.fillStyle='rgba(255,255,255,0.12)'; ctx.fillRect(sbX,sbY,3*S,sbH);
         ctx.fillStyle='#f5d76e'; ctx.fillRect(sbX,thumbY,3*S,thumbH);
       }
-      const bw=110*S, bh=26*S, bx=W/2-bw/2, by=py+ph-bh-12*S;
+      const bw=110*S, bh=26*S, by=py+ph-bh-12*S;
+      let bx=W/2-bw/2;
+      // Кнопки листания списка (важно для тач-устройств: колеса мыши там нет).
+      // Вся группа ▲ ▼ Закрыть центрируется в панели — без наложений на узких экранах.
+      if (m.list.length > viewRows){
+        const sbw=44*S, gapS=8*S;
+        const totalW=sbw*2+gapS*2+bw;
+        const sx=px+(pw-totalW)/2;
+        const upX=sx, dnX=sx+sbw+gapS;
+        bx=sx+2*(sbw+gapS);
+        const page=dir=>{
+          const mm=this.langMenu; if(!mm) return;
+          mm.sel=RB.clamp(mm.sel+dir*viewRows,0,mm.list.length-1);
+          this.ensureLangVisible();
+          RB.audio.sfx('move');
+        };
+        const drawPage=(x,label,dir)=>{
+          ctx.fillStyle='rgba(20,48,86,0.95)'; ctx.fillRect(x,by,sbw,bh);
+          ctx.strokeStyle='#7fb6e6'; ctx.lineWidth=1.5*S; ctx.strokeRect(x+S/2,by+S/2,sbw-S,bh-S);
+          RB.font.draw(ctx, label, x+sbw/2, by+4*S, {size:0.95*S, color:'#dff0ff', align:'center'});
+          this.addModalHotspot(x,by,sbw,bh, ()=>page(dir));
+        };
+        drawPage(upX,'▲',-1);
+        drawPage(dnX,'▼',1);
+      }
       ctx.fillStyle='rgba(20,48,86,0.95)'; ctx.fillRect(bx,by,bw,bh);
       ctx.strokeStyle='#7fb6e6'; ctx.lineWidth=2*S; ctx.strokeRect(bx+S,by+S,bw-2*S,bh-2*S);
-      RB.font.draw(ctx, RB.x('close'), W/2, by+6*S, {size:0.82*S, color:'#fff', align:'center'});
+      RB.font.draw(ctx, RB.x('close'), bx+bw/2, by+6*S, {size:0.82*S, color:'#fff', align:'center'});
       this.addModalHotspot(bx,by,bw,bh, ()=>this.closeLangMenu(false));
     }
     drawDialog(ctx, V){
@@ -479,14 +507,17 @@
       const W=V.w,H=V.h,S=RB.uiScale(V);
       const bw=32*S, bh=24*S;
       if (this.screen==='city'){
-        // кнопка паузы вписана в классический бар: на широких экранах — по центру
-        // (чуть выше середины бара); на узких — в правый угол белой нижней строки
+        // Кнопка паузы: на широких экранах — справа, вплотную к блоку счётчиков сравнения
+        // (иконка+два поля), ровно по центру их высоты; на узком портрете места в баре нет —
+        // аккуратно в правом углу белой нижней строки.
         const K=Math.min((H/S)/320, W/(240*S)), KS=K*S, E0=W/KS;
-        const gapStart=190*KS, gapEnd=(E0-64)*KS;
-        let inBar = (gapEnd-gapStart) > bw+12*S;
+        const countersLeft = (E0 - 60) * KS; // левый край группы compare-счётчиков (классические 60 ед.)
+        const gap = countersLeft - 167 * KS;  // от конца цифр населения (классические 167 ед.)
+        let inBar = gap > bw + 16*S;
         var bx, by;
         if (inBar){
-          bx = (W - bw)/2; by = Math.max(2*S, (58*K*S - bh)/2 - 4*S);
+          bx = countersLeft - bw - 8*S;
+          by = Math.max(2*S, 20.5*KS - bh/2); // центр compare-боксов y=8..33 (центр 20.5)
           ctx.fillStyle='#AD9C83'; ctx.fillRect(bx,by,bw,bh);
           ctx.strokeStyle='#140C0C'; ctx.lineWidth=Math.max(1,1.5*S);
           ctx.strokeRect(bx+0.5,by+0.5,bw-1,bh-1);

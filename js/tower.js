@@ -420,6 +420,13 @@
         n5 = 1;
       } else {
         if (n3!==2 && n3!==5) continue;
+        // Лёгкий режим (скрытый assist): магнит к центру верхнего блока — любой сброс
+        // приземляется ровно/perfect, даже если кран отпустил блок далеко или башня кривая.
+        if (T.easy && i===0 && n3===2){
+          const topIdx = T.bs === 0 ? -1 : Math.min(4, T.bs - 1);
+          T.az[0] = topIdx < 0 ? 0 : T.bi[topIdx];
+          T.aB[0] = 0;
+        }
         const n6 = T.cg - T.aE - T.cl[i];
         if (T.ax[i] < T.ay[i] && T.ax[i] !== 999) T.ax[i] = Math.min(T.ay[i], T.ax[i] + idiv(n6*(T.ay[i]-T.ax[i]),500));
         else if (T.ax[i] > T.ay[i] && T.ax[i] !== 999) T.ax[i] = Math.max(T.ay[i], T.ax[i] - idiv(n6*(T.ax[i]-T.ay[i]),500));
@@ -508,9 +515,11 @@
       sway(T);
       if (T.dropQueued && T.aw[0]===1 && T.aW===T.aX && T.bk!==2) doDrop(T);
       if (T.bA>0){
-        T.bA = T.bA - dt - idiv((T.bz-1)*dt, 6);
-        if (T.bA <= 0) comboEnd(T);
-      } else if (T.bA > -2000) T.bA -= dt;
+        if (!T.easy){
+          T.bA = T.bA - dt - idiv((T.bz-1)*dt, 6);
+          if (T.bA <= 0) comboEnd(T);
+        }
+      } else if (!T.easy && T.bA > -2000) T.bA -= dt;
     }
   }
 
@@ -1114,19 +1123,6 @@
       RB.font.draw(ctx, p.text, s.x, s.y, {size:1.2*S, color:p.color, align:'center'});
       ctx.globalAlpha = 1;
     }
-    // Экранная кнопка сброса блока (нужна на телефоне, где нет ПРОБЕЛА; на десктопе скрыта)
-    if (!T.finished && RB.isTouch()){
-      const bw = 120*S, bh = 34*S, bx = W/2 - bw/2, by = H - 46*S;
-      const can = T.aw[0]===1 && T.bk!==2;
-      ctx.fillStyle = can ? 'rgba(245,215,110,0.28)' : 'rgba(70,80,100,0.30)';
-      ctx.fillRect(bx, by, bw, bh);
-      ctx.strokeStyle = can ? '#ffe45c' : '#66758c'; ctx.lineWidth = 2*S;
-      ctx.strokeRect(bx+S, by+S, bw-2*S, bh-2*S);
-      RB.font.draw(ctx, RB.x('drop_btn'), W/2, by+9*S, {size:0.9*S, color: can?'#ffffff':'#9aa9bd', align:'center'});
-      if (!app.dialog && !app.pause && !app.langMenu){
-        app.addHotspot(bx, by, bw, bh, ()=>{ if (!tryDrop(T)) playSfx('error'); });
-      }
-    }
     ctx.restore();
   }
 
@@ -1151,9 +1147,11 @@
         qSway(C, 25);
         sway(C);
         if (C.bA > 0){
-          C.bA = C.bA - 25 - idiv((C.bz-1)*25, 6);
-          if (C.bA <= 0) comboEnd(C);
-        } else if (C.bA > -2000) C.bA -= 25;
+          if (!C.easy){
+            C.bA = C.bA - 25 - idiv((C.bz-1)*25, 6);
+            if (C.bA <= 0) comboEnd(C);
+          }
+        } else if (!C.easy && C.bA > -2000) C.bA -= 25;
         // Успешное приземление: F() ставит aE=cg и увеличивает bs; при этом aw может
         // стать 4 (обычный этаж), 6 (подъём крана к крыше при bs==bg-1) или bk=2 (крыша).
         if (C.aE === C.cg && C.bs > oldBs){
